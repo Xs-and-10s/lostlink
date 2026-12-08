@@ -66,6 +66,7 @@ State :: struct {
 	placing:    bool,    // 3-finger hold on open ground: a building ghost follows
 	place_kind: Kind,
 	place_at:   [2]f32,  // points
+	dial_base:  Kind,    // the dial when a three-finger hold on it began
 	dial_shown: Unit_Id, // a building whose dial the picker strip shows...
 	dial_until: f64,     // ...until this frame_time
 	notice:     cstring, // a short message (can't place: no alloy...)

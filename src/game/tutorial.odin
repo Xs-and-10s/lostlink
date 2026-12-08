@@ -123,7 +123,7 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 	{"7/10 PRODUCTION", {"Build a FACTORY: three-finger hold, twist to Factory.", "(We topped up your alloy.)"},
 		proc(s: ^State) { s.alloy[.Player] = max(s.alloy[.Player], 400) },
 		proc(s: ^State) -> bool { return count_units(s, .Player, .Factory) > 0 }, nil, nil},
-	{"7/10 PRODUCTION", {"THREE-finger twist on the Factory turns its dial to Wasp.", "THREE-finger tap on it queues one."},
+	{"7/10 PRODUCTION", {"Hold THREE fingers on the Factory and twist to WASP.", "Then a THREE-finger tap on it queues one."},
 		proc(s: ^State) {
 			s.tut.wasp_mark = count_units(s, .Player, .Wasp)
 			s.alloy[.Player] = max(s.alloy[.Player], 150)

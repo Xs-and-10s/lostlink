@@ -124,7 +124,8 @@ command :: proc(s: ^State, e: gestures.Event) {
 		case .Swipe:
 			if ended && b != NO_UNIT do s.units[b].rally = pts_to_world(s, e.pos)
 		case .Hold:
-			placement(s, e, b)
+			if b != NO_UNIT do dial_hold(s, e, b)
+			else do placement(s, e, b)
 		case .None, .Encircle_Clock, .Pinch, .Spread:
 			// Fuse and split land with fusion (after the slice).
 		}
@@ -446,10 +447,34 @@ on_screen :: proc(s: ^State, p: [2]f32) -> bool {
 // The player's HQ or Factory under a 3-finger gesture (its starting
 // centroid), or NO_UNIT. Three fingers are wide, so the reach is too.
 building_at :: proc(s: ^State, at: [2]f32) -> Unit_Id {
-	id := nearest_unit(s, pts_to_world(s, at), 2 * PICK_PTS / s.camera.zoom, Team.Player)
-	u := unit(s, id)
-	if u != nil && (u.kind == .HQ || u.kind == .Factory) do return id
-	return NO_UNIT
+	// Only production buildings compete: drones waiting at the rally point
+	// right beside a Factory used to win the pick and swallow the gesture.
+	p := pts_to_world(s, at)
+	best := NO_UNIT
+	best_d := 2 * PICK_PTS / s.camera.zoom
+	for &u, i in s.units {
+		if !u.alive || u.team != .Player || (u.kind != .HQ && u.kind != .Factory) do continue
+		if d := linalg.distance(u.pos, p) - stats(&s.tuning, u.kind).size; d <= best_d {
+			best_d = d
+			best = Unit_Id(i)
+		}
+	}
+	return best
+}
+
+// Three fingers held on an HQ or Factory, then twisted: the dial follows
+// the twist live (a step per 40 degrees, like the building ghost), shown
+// in the picker strip; lifting keeps it.
+dial_hold :: proc(s: ^State, e: gestures.Event, b: Unit_Id) {
+	u := unit(s, b)
+	if u == nil do return
+	if e.phase == .Began do s.dial_base = u.dial
+	if e.phase == .Began || e.phase == .Changed {
+		steps := int(math.floor(e.rotation / math.to_radians(f32(40)) + 0.5))
+		u.dial = s.dial_base
+		for _ in 0 ..< abs(steps) do turn_dial(s, b, steps > 0 ? 1 : -1)
+		show_dial(s, b)
+	}
 }
 
 PLACEABLE :: [3]Kind{.Tower, .Factory, .Scrapyard}

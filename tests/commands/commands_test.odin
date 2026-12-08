@@ -235,3 +235,27 @@ two_finger_hold_area_selects :: proc(t: ^testing.T) {
 	for &u in s.units do if u.selected do n += 1
 	testing.expectf(t, n >= 2, "area select got %d", n)
 }
+
+// Three fingers held on a Factory, then twisted: the dial follows.
+Hold_Turn :: struct { at: Vec2, degrees: f32 }
+hold_turn :: proc(i, n: int, u: f32, data: rawptr) -> Vec2 {
+	t := (^Hold_Turn)(data)
+	k := max((u - 0.5) * 2, 0) // still for the first half, then turn
+	return ring(i, n, t.at, 40, 0.3 + math.to_radians(t.degrees) * k)
+}
+
+@(test)
+hold_then_twist_on_a_factory_turns_its_dial :: proc(t: ^testing.T) {
+	s := setup()
+	f := game.spawn(s, .Factory, .Player, s.camera.center + {2, 2})
+	// A drone parked right beside it, as at a rally point.
+	game.spawn(s, .Wasp, .Player, s.units[f].pos + {0, 1.5})
+	testing.expect_value(t, s.units[f].dial, game.Kind.Wasp)
+	d := Hold_Turn{pts(s, s.units[f].pos), 45}
+	gesture(s, 3, 1.2, hold_turn, &d)
+	testing.expect_value(t, s.units[f].dial, game.Kind.Relay)
+	// A quick twist (no hold) still steps it too.
+	q := Turn{pts(s, s.units[f].pos), -45}
+	gesture(s, 3, 0.3, turn, &q)
+	testing.expect_value(t, s.units[f].dial, game.Kind.Wasp)
+}

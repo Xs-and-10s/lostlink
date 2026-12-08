@@ -340,3 +340,20 @@ hold_then_loop_is_an_encircle_after_hold :: proc(t: ^testing.T) {
 	testing.expect(t, last.after_hold, "flagged as after a hold")
 	delete(evs)
 }
+
+// Mark's playtest: a real three-finger twist wobbles the spread a little.
+// It must still read as a rotate, not a pinch (pinch_live is for 2 fingers).
+Wobbly :: struct { degrees, wobble: f32 }
+wobbly_twist :: proc(i, n: int, u: f32, data: rawptr) -> Vec2 {
+	p := (^Wobbly)(data)
+	rad := SPREAD * (1 + p.wobble * math.sin(u * math.PI))
+	// The twist starts slowly while the fingers settle: the spread changes
+	// first.
+	return ring(i, n, CENTER, rad, 0.3 + math.to_radians(p.degrees) * u * u)
+}
+
+@(test)
+three_finger_twist_with_a_wobble_rotates :: proc(t: ^testing.T) {
+	w := Wobbly{50, 0.15}
+	expect_gesture(t, play(3, 0.4, wobbly_twist, &w), {3, .Rotate_Clock})
+}
