@@ -10,6 +10,8 @@ package game
 import "core:encoding/json"
 import "core:log"
 
+import "../gestures"
+
 TUNING_FILE :: #load("../../tuning.json5")
 
 Tuning :: struct {
@@ -18,6 +20,9 @@ Tuning :: struct {
 	mesh_hz:   int, // mesh propagation rate
 	combat_hz: int, // combat rate
 	ai_period: f64, // seconds between enemy commander decisions
+
+	// Gesture timing windows and thresholds (gestures.Config).
+	gestures: gestures.Config,
 }
 
 DEFAULT_TUNING :: Tuning {
@@ -25,6 +30,7 @@ DEFAULT_TUNING :: Tuning {
 	mesh_hz   = 10,
 	combat_hz = 10,
 	ai_period = 2.0,
+	gestures  = gestures.DEFAULT_CONFIG,
 }
 
 load_tuning :: proc() -> Tuning {

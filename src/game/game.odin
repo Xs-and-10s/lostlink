@@ -13,6 +13,8 @@ package game
 
 import "core:math"
 
+import "../gestures"
+
 MAX_TICKS_PER_FRAME :: 8 // after a long stall, drop time rather than spiral
 
 State :: struct {
@@ -32,8 +34,11 @@ State :: struct {
 	screen: [2]f32,
 	safe:   [4]f32, // safe area x, y, w, h
 
-	// Raw touches, for the debug overlay until the gesture module owns them.
-	touches: [MAX_TOUCHES]Touch,
+	// Input (input.odin).
+	px_per_pt:  f32, // render pixels per point
+	recognizer: gestures.Recognizer,
+	gesture_log: [GESTURE_LOG]Logged_Gesture,
+	log_next:    int,
 
 	haptics: [dynamic]Haptic,
 }
@@ -48,11 +53,15 @@ System :: enum {
 init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) {
 	s.settings = settings
 	s.tuning = sanitize_tuning(tuning)
+	s.px_per_pt = 1
+	gestures.init(&s.recognizer, s.tuning.gestures)
 }
 
-// Called once per frame with the real elapsed time.
-update :: proc(s: ^State, dt: f64) {
+// Called once per frame with the real elapsed time, and the clock touches
+// are stamped with (seconds).
+update :: proc(s: ^State, dt: f64, now: f64) {
 	s.frame_time += dt
+	input_update(s, now)
 	step := 1.0 / f64(s.tuning.sim_hz)
 	s.accumulator += dt
 	n := 0
@@ -88,52 +97,6 @@ every :: proc(tick: u64, period: f64) -> bool {
 // Seconds of simulated time.
 sim_time :: proc(s: ^State) -> f64 {
 	return f64(s.tick) / f64(s.tuning.sim_hz)
-}
-
-// ---------------------------------------------------------------------------
-// Touches. The app hands every SDL finger event here, in render pixels.
-
-MAX_TOUCHES :: 10
-
-Touch_Phase :: enum u8 {
-	Down,
-	Move,
-	Up,
-	Cancel,
-}
-
-Touch_Event :: struct {
-	id:    u64,
-	phase: Touch_Phase,
-	pos:   [2]f32, // render pixels
-	time:  f64,    // seconds, SDL's clock
-}
-
-Touch :: struct {
-	active: bool,
-	id:     u64,
-	pos:    [2]f32,
-	start:  [2]f32,
-}
-
-touch :: proc(s: ^State, e: Touch_Event) {
-	switch e.phase {
-	case .Down:
-		for &t in s.touches {
-			if !t.active {
-				t = {active = true, id = e.id, pos = e.pos, start = e.pos}
-				return
-			}
-		}
-	case .Move:
-		for &t in s.touches do if t.active && t.id == e.id do t.pos = e.pos
-	case .Up, .Cancel:
-		for &t in s.touches do if t.active && t.id == e.id do t.active = false
-	}
-}
-
-cancel_touches :: proc(s: ^State) {
-	for &t in s.touches do t.active = false
 }
 
 // ---------------------------------------------------------------------------

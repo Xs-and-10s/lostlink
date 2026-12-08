@@ -36,6 +36,7 @@ App :: struct {
 	last_ticks: u64,
 	paused:     bool,
 	game:       game.State,
+	fake:       Fake_Touch, // desktop: multi-touch from the mouse
 }
 
 app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.AppResult {
@@ -57,9 +58,12 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 	// first and only a second swipe goes home / opens Control Center.
 	sdl.SetHint(sdl.HINT_IOS_HIDE_HOME_INDICATOR, "2")
 	when !IS_MOBILE {
-		// Clicks become finger events, so desktop runs the phone's input path.
-		sdl.SetHint(sdl.HINT_MOUSE_TOUCH_EVENTS, "1")
+		// The mouse fakes fingers itself (desktop_touch.odin), so SDL must not
+		// also turn clicks into touches.
+		sdl.SetHint(sdl.HINT_MOUSE_TOUCH_EVENTS, "0")
 	}
+	// Touches never pose as the mouse either.
+	sdl.SetHint(sdl.HINT_TOUCH_MOUSE_EVENTS, "0")
 
 	if !sdl.Init({.VIDEO}) {
 		log.errorf("SDL_Init failed: %s", sdl.GetError())
@@ -87,6 +91,7 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 	sdl.SetRenderVSync(app.renderer, 1)
 
 	game.init(&app.game, game.load_settings(), game.load_tuning())
+	update_scale(app)
 	platform_init(app.window)
 
 	app.last_ticks = sdl.GetTicksNS()
@@ -105,7 +110,7 @@ app_iterate :: proc "c" (appstate: rawptr) -> sdl.AppResult {
 	// iOS kills apps that render with Metal in the background.
 	if app.paused do return .CONTINUE
 
-	game.update(&app.game, dt)
+	game.update(&app.game, dt, f64(now) / 1e9)
 	haptics_pump(&app.game)
 	game.draw(&app.game, app.renderer)
 	free_all(context.temp_allocator)
@@ -129,9 +134,17 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 			app.game.settings.debug_overlay = !app.game.settings.debug_overlay
 		}
 
-	// Touches go to the game in render pixels, with SDL's event time.
+	case .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP, .MOUSE_MOTION:
+		when !IS_MOBILE do fake_mouse(app, event)
+
+	case .WINDOW_RESIZED, .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
+		update_scale(app)
+
+	// Touches go to the game in points, with SDL's event time.
 	case .FINGER_DOWN, .FINGER_MOTION, .FINGER_UP, .FINGER_CANCELED:
 		f := event.tfinger
+		// A trackpad's touches are in trackpad coordinates, not the screen's.
+		if sdl.GetTouchDeviceType(f.touchID) != .DIRECT do break
 		phase: game.Touch_Phase
 		#partial switch event.type {
 		case .FINGER_DOWN:     phase = .Down
@@ -140,7 +153,7 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 		case .FINGER_CANCELED: phase = .Cancel
 		}
 		w, h: c.int
-		sdl.GetRenderOutputSize(app.renderer, &w, &h)
+		sdl.GetWindowSize(app.window, &w, &h)
 		game.touch(&app.game, game.Touch_Event{
 			id    = u64(f.fingerID),
 			phase = phase,
@@ -163,6 +176,14 @@ app_event :: proc "c" (appstate: rawptr, event: ^sdl.Event) -> sdl.AppResult {
 		log.warn("low memory")
 	}
 	return .CONTINUE
+}
+
+// Render pixels per point (2 or 3 on a phone), for drawing touches.
+update_scale :: proc(app: ^App) {
+	w, pw: c.int
+	sdl.GetWindowSize(app.window, &w, nil)
+	sdl.GetWindowSizeInPixels(app.window, &pw, nil)
+	app.game.px_per_pt = w > 0 ? f32(pw) / f32(w) : 1
 }
 
 app_quit :: proc "c" (appstate: rawptr, result: sdl.AppResult) {

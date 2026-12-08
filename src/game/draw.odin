@@ -23,7 +23,7 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 	sdl.RenderClear(r)
 	draw_grid(r, s)
 	draw_dev_label(r, s)
-	if s.settings.debug_overlay do draw_touches(r, s)
+	if s.settings.debug_overlay do draw_gesture_overlay(r, s)
 	sdl.RenderPresent(r)
 }
 
@@ -39,24 +39,30 @@ draw_grid :: proc(r: ^sdl.Renderer, s: ^State) {
 	for y := f32(0); y < s.screen.y; y += step do sdl.RenderLine(r, 0, y, s.screen.x, y)
 }
 
-draw_touches :: proc(r: ^sdl.Renderer, s: ^State) {
-	for t in s.touches {
-		if !t.active do continue
-		set_color(r, {SIGNAL.r, SIGNAL.g, SIGNAL.b, 0.5})
-		sdl.RenderLine(r, t.start.x, t.start.y, t.pos.x, t.pos.y)
-		ring(r, t.pos, pt(s, 28), SIGNAL)
-	}
+ring :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad: f32, col: [4]f32) {
+	arc(r, ctr, rad, 0, math.TAU, col)
 }
 
-ring :: proc(r: ^sdl.Renderer, c: [2]f32, rad: f32, col: [4]f32) {
-	N :: 32
+// An arc from angle a0 sweeping `sweep` radians (positive is clockwise on
+// screen, y down).
+arc :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad, a0, sweep: f32, col: [4]f32) {
+	N :: 48
 	set_color(r, col)
+	n := max(int(abs(sweep) / math.TAU * N), 1)
 	pts: [N + 1]sdl.FPoint
-	for i in 0 ..= N {
-		a := f32(i) / N * math.TAU
-		pts[i] = {c.x + rad * math.cos(a), c.y + rad * math.sin(a)}
+	for i in 0 ..= n {
+		a := a0 + sweep * f32(i) / f32(n)
+		pts[i] = {ctr.x + rad * math.cos(a), ctr.y + rad * math.sin(a)}
 	}
-	sdl.RenderLines(r, &pts[0], N + 1)
+	sdl.RenderLines(r, &pts[0], c.int(n + 1))
+}
+
+text :: proc(r: ^sdl.Renderer, s: ^State, x, y: f32, str: cstring, col: [4]f32) {
+	scale := max(math.round(min(s.screen.x, s.screen.y) * 0.022 / sdl.DEBUG_TEXT_FONT_CHARACTER_SIZE), 1)
+	sdl.SetRenderScale(r, scale, scale)
+	set_color(r, col)
+	sdl.RenderDebugText(r, x / scale, y / scale, str)
+	sdl.SetRenderScale(r, 1, 1)
 }
 
 set_color :: proc(r: ^sdl.Renderer, col: [4]f32) {

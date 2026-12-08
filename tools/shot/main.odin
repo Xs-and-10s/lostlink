@@ -5,9 +5,8 @@ with no display, such as CI or a cloud session. (Pattern from Tiny Monopole.)
 
 	odin run tools/shot -- <out.bmp> [<W>x<H>] [seconds] [touches]
 
-touches is a list of x:y points in pixels held down at capture time, e.g.
-"300:200,500:220". SAFE=top,bottom,left,right fakes a phone's safe-area
-insets in pixels, which a headless window doesn't have.
+touches is a list of x:y points in pixels that land at `seconds` and are held
+for HOLD seconds (default 0.3) before the capture, e.g. "900:600,1100:650".
 */
 package shot
 
@@ -52,17 +51,24 @@ main :: proc() {
 	settings.debug_overlay = true
 	game.init(s, settings)
 
+	// Points are pixels / 3 on this fake phone.
+	s.px_per_pt = 3
 	DT :: 1.0 / 60.0
-	for t := 0.0; t < secs; t += DT do game.update(s, DT)
+	t := 0.0
+	for ; t < secs; t += DT do game.update(s, DT, t)
 
+	// Fingers land and stay put for HOLD seconds (default 0.3): the hold
+	// ring is part full.
 	if len(os.args) > 4 {
 		for p, i in strings.split(os.args[4], ",") {
 			xy := strings.split(p, ":")
 			x, _ := strconv.parse_f32(xy[0])
 			y, _ := strconv.parse_f32(xy[1])
-			game.touch(s, {id = u64(i + 1), phase = .Down, pos = {x * 0.8, y * 0.9}, time = secs})
-			game.touch(s, {id = u64(i + 1), phase = .Move, pos = {x, y}, time = secs})
+			game.touch(s, {id = u64(i + 1), phase = .Down, pos = {x, y} / 3, time = t})
 		}
+		hold := 0.3
+		if v := os.get_env("HOLD", context.temp_allocator); v != "" do hold, _ = strconv.parse_f64(v)
+		for end := t + hold; t < end; t += DT do game.update(s, DT, t)
 	}
 
 	game.draw(s, r)

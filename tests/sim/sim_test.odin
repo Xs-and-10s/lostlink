@@ -13,7 +13,7 @@ import game "../../src/game"
 run :: proc(s: ^game.State, seconds, fps: f64) {
 	dt := 1.0 / fps
 	frames := int(seconds * fps + 0.5)
-	for _ in 0 ..< frames do game.update(s, dt)
+	for i in 0 ..< frames do game.update(s, dt, f64(i) * dt)
 }
 
 @(test)
@@ -45,6 +45,6 @@ odd_rates_average_out :: proc(t: ^testing.T) {
 a_long_stall_drops_time :: proc(t: ^testing.T) {
 	s := new(game.State, context.temp_allocator)
 	game.init(s)
-	game.update(s, 5) // a 5 s hitch (debugger, background)
+	game.update(s, 5, 5) // a 5 s hitch (debugger, background)
 	testing.expect_value(t, s.tick, u64(game.MAX_TICKS_PER_FRAME))
 }
