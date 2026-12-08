@@ -90,7 +90,12 @@
   // defenders) for `time` s and their army defects. Progress decays at
   // `decay` x the gain rate while nobody holds it.
   hack: {
-    time: 30,
+    time: 30,               // s with one drone in the ring
+    // More drones hack faster: speed = (attackers - defenders) ^ exponent,
+    // capped. 0.5 is the square root: 4 drones 15 s, 6+ about 12 s
+    // (Mark, 2026-12-08). A tie pauses it.
+    speedup_exponent: 0.5,
+    max_speedup: 2.5,
     radius: 8,
     decay: 0.5,
   },

@@ -77,7 +77,9 @@ Combat_Tuning :: struct {
 }
 
 Hack_Tuning :: struct {
-	time:   f32, // s of holding the zone to hack an HQ
+	time:   f32, // s of holding the zone to hack an HQ, with one drone
+	speedup_exponent: f32, // more drones: speed = surplus ^ this (0.5 = square root)...
+	max_speedup:      f32, // ...up to this many times one drone's speed
 	radius: f32, // u around the HQ
 	decay:  f32, // progress lost per s while nobody holds it, as a fraction of gain
 }
@@ -115,7 +117,7 @@ DEFAULT_TUNING :: Tuning {
 	feral   = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},
 	economy = {start_alloy = 200, carry = 10, harvest_rate = 5, harvest_reach = 1.0, ruin_scrap = 400, shrapnel = 0.3, build_reach = 2.5, place_signal = 0.3, queue_max = 5},
 	combat  = {always_armed = true, arm_cost = 10, arm_time = 3, blast_radius = 2.5, blast_reach = 0.8, chase_ratio = 0.8},
-	hack    = {time = 30, radius = 8, decay = 0.5},
+	hack    = {time = 30, speedup_exponent = 0.5, max_speedup = 2.5, radius = 8, decay = 0.5},
 }
 
 load_tuning :: proc() -> Tuning {

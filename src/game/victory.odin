@@ -1,9 +1,11 @@
 /*
 Win conditions (design.md §0):
 
-Hack: keep linked (not feral) drones inside the enemy HQ's zone, with none
-of theirs contesting it, for hack.time s. Their whole army defects to you.
-Contested, progress holds; empty, it decays.
+Hack: keep linked (not feral) drones inside the enemy HQ's zone for
+hack.time s (with one drone). Their whole army defects to you. Only your
+surplus over their linked drones there counts: speed = surplus ^
+speedup_exponent, capped at max_speedup. A tie holds progress; empty, it
+decays.
 
 Destroy: kill the enemy HQ. Their mesh's source is gone, so their whole
 army goes feral (mesh.odin does that on its own).
@@ -12,6 +14,7 @@ Either one ends the match.
 */
 package game
 
+import "core:math"
 import "core:math/linalg"
 
 Outcome :: enum u8 {
@@ -34,9 +37,14 @@ victory_tick :: proc(s: ^State, dt: f32) {
 			if u.team == team do mine += 1
 			else do theirs += 1
 		}
-		switch {
-		case mine > 0 && theirs == 0: s.hack[team] += dt
-		case mine == 0:               s.hack[team] = max(s.hack[team] - dt * h.decay, 0)
+		// Only the surplus counts: more attackers hack faster (with
+		// diminishing returns), defenders cancel attackers one for one, a
+		// tie pauses, an empty ring drains.
+		switch surplus := mine - theirs; {
+		case surplus > 0:
+			s.hack[team] += dt * min(math.pow(f32(surplus), h.speedup_exponent), max(h.max_speedup, 1))
+		case mine == 0:
+			s.hack[team] = max(s.hack[team] - dt * h.decay, 0)
 		}
 		if s.hack[team] >= h.time {
 			defect(s, foe, team)

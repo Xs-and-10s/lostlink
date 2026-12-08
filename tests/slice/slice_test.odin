@@ -216,6 +216,26 @@ a_defender_contests_the_hack :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.hack[.Player], f32(0))
 }
 
+// Four attackers hack in about 15 s; five against one defender hack at the
+// four-drone speed.
+@(test)
+more_drones_hack_faster_by_their_surplus :: proc(t: ^testing.T) {
+	for defenders in 0 ..= 1 {
+		s := empty()
+		for x := f32(33); x < 175; x += 13 do game.spawn(s, .Tower, .Player, {x, 50})
+		for i in 0 ..< 4 + defenders {
+			w := game.spawn(s, .Wasp, .Player, {175 + f32(i % 3), 49 + f32(i / 3) * 2})
+			s.units[w].stance = .Hold_Fire
+		}
+		if defenders > 0 do game.spawn(s, .Relay, .Enemy, {178, 54})
+		game.mesh_tick(s)
+		run(s, 14)
+		testing.expectf(t, s.outcome == .Playing, "%d defender(s): not before 15 s", defenders)
+		run(s, 2)
+		testing.expectf(t, s.outcome == .Hacked, "%d defender(s): hacked by 16 s (progress %v)", defenders, s.hack[.Player])
+	}
+}
+
 @(test)
 an_ai_vs_ai_match_ends :: proc(t: ^testing.T) {
 	s := new(game.State, context.temp_allocator)

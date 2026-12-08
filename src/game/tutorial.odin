@@ -164,7 +164,7 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 			return {}, false
 		}, nil},
 	// 10 Win
-	{"10/10 WIN", {"HACK their HQ: build Towers toward it, then hold its", "ring with linked drones for 30 s. Their army defects."},
+	{"10/10 WIN", {"HACK their HQ: build Towers toward it, then hold its", "ring with linked drones: 30 s, faster with more."},
 		proc(s: ^State) {
 			s.alloy[.Player] = max(s.alloy[.Player], 300)
 			// Leftovers from skipped lessons would link to the new HQ and
