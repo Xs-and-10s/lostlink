@@ -169,6 +169,12 @@ tap_command :: proc(s: ^State, at: [2]f32) {
 		return
 	}
 	if own := nearest_unit(s, p, reach, Team.Player); own != NO_UNIT {
+		// An unfinished building, with Bumblers selected: they (go back
+		// and) finish it.
+		if site := &s.units[own]; is_building(site.kind) && site.built < 1 && selected_bumblers(s) > 0 {
+			for &u, i in s.units do if u.alive && u.selected && u.kind == .Bumbler do order_build(s, Unit_Id(i), own)
+			return
+		}
 		select_only(s, own)
 		return
 	}

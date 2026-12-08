@@ -465,3 +465,38 @@ sound_cues_fire :: proc(t: ^testing.T) {
 	game.sound(s, .Shot)
 	testing.expect_value(t, game.take_sounds(s), bit_set[game.Sfx]{})
 }
+
+// Mark's playtest: builders pulled off a half-built site can be sent back
+// by tapping the site with them selected.
+@(test)
+tapping_a_site_with_bumblers_resumes_building :: proc(t: ^testing.T) {
+	s := tutorial()
+	b := game.NO_UNIT
+	for &u, i in s.units do if u.alive && u.kind == .Bumbler do b = game.Unit_Id(i)
+	site, err := game.place_building(s, .Player, .Tower, {28, 35}, {b})
+	testing.expect_value(t, err, game.Place_Error.None)
+	run(s, 4)
+	game.select_only(s, b)
+	game.order_move(s, {15, 50}, .Move) // pulled away mid-build
+	run(s, 6)
+	left := s.units[site].built
+	testing.expect(t, left < 1, "unfinished")
+	game.tap_command(s, game.world_to_pts(s, s.units[site].pos))
+	testing.expect_value(t, s.units[b].order, game.Order.Build)
+	run(s, 20)
+	testing.expect_value(t, s.units[site].built, f32(1))
+}
+
+// A drone's signal doesn't count for placing buildings: a Tower placed off
+// a drone went dead when the drone left, and nearby drones went feral.
+@(test)
+buildings_need_signal_from_buildings :: proc(t: ^testing.T) {
+	s := empty()
+	s.alloy[.Player] = 500
+	b := game.spawn(s, .Bumbler, .Player, {38, 50}) // 18 u out: linked by the HQ
+	game.mesh_tick(s)
+	testing.expect(t, !s.units[b].feral, "the drone is linked")
+	// 6 u beyond it: inside the drone's reach, outside the HQ's.
+	testing.expect_value(t, game.can_place(s, .Player, .Tower, {43, 50}), game.Place_Error.No_Signal)
+	testing.expect_value(t, game.can_place(s, .Player, .Tower, {36, 50}), game.Place_Error.None)
+}

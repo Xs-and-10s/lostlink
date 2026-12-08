@@ -117,6 +117,11 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		on := int(s.frame_time * 6 + f64(u.pos.x)) % 2 == 0
 		col = on ? FERAL_COLOR : with_alpha(FERAL_COLOR, 0.4)
 	}
+	if is_building(u.kind) && u.kind != .HQ && u.built >= 1 && u.signal < s.tuning.mesh.feral_threshold {
+		// Cut off from the mesh: flickers amber like a feral drone.
+		on := int(s.frame_time * 3) % 2 == 0
+		col = on ? FERAL_COLOR : with_alpha(col, 0.6)
+	}
 	if u.built < 1 {
 		// A building site: faint, with its progress around it.
 		col = with_alpha(col, 0.35)

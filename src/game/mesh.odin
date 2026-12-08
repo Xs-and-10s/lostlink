@@ -79,11 +79,13 @@ mesh_tick :: proc(s: ^State) {
 }
 
 // The signal a building placed at p would get: what the mesh offers there.
-signal_at :: proc(s: ^State, team: Team, p: [2]f32) -> f32 {
+// With fixed_only, only buildings count: a drone's signal leaves with it.
+signal_at :: proc(s: ^State, team: Team, p: [2]f32, fixed_only := false) -> f32 {
 	t := &s.tuning
 	best: f32 = 0
 	for &m in s.units {
 		if !m.alive || m.team != team || m.built < 1 || m.signal <= 0 do continue
+		if fixed_only && !is_building(m.kind) do continue
 		if linalg.distance(m.pos, p) > stats(t, m.kind).link_range do continue
 		best = max(best, emitted(t, &m) * t.tower.relay_factor)
 	}

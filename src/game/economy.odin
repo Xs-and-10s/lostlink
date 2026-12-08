@@ -85,6 +85,17 @@ order_harvest :: proc(s: ^State, id: Unit_Id, pile: Feature_Id) {
 	u.target = NO_UNIT
 }
 
+// Send a Bumbler to (finish) building a site.
+order_build :: proc(s: ^State, id: Unit_Id, site: Unit_Id) {
+	u := unit(s, id)
+	b := unit(s, site)
+	if u == nil || b == nil || u.kind != .Bumbler || u.feral || b.built >= 1 || b.team != u.team do return
+	disarm(u)
+	u.order = .Build
+	u.target = site
+	u.goal = b.pos
+}
+
 nearest_own :: proc(s: ^State, team: Team, kind: Kind, p: [2]f32, built_only := true) -> Unit_Id {
 	best := NO_UNIT
 	best_d: f32 = 1e9
@@ -114,7 +125,9 @@ can_place :: proc(s: ^State, team: Team, kind: Kind, p: [2]f32) -> Place_Error {
 	if !is_building(kind) || kind == .HQ do return .Not_A_Building
 	st := stats(&s.tuning, kind)
 	if s.alloy[team] < st.cost do return .No_Alloy
-	if signal_at(s, team, p) < s.tuning.economy.place_signal do return .No_Signal
+	// Only buildings' signal counts: a Tower placed off a drone's signal
+	// went dead (and took nearby drones feral) when that drone flew off.
+	if signal_at(s, team, p, fixed_only = true) < s.tuning.economy.place_signal do return .No_Signal
 	for &u in s.units {
 		if u.alive && is_building(u.kind) && linalg.distance(u.pos, p) < st.size + stats(&s.tuning, u.kind).size + 0.5 do return .Blocked
 	}
@@ -142,14 +155,7 @@ place_building :: proc(s: ^State, team: Team, kind: Kind, p: [2]f32, builders: [
 	site.built = 0.01
 	site.hp = stats(&s.tuning, kind).hp * 0.1
 	s.alloy[team] -= stats(&s.tuning, kind).cost
-	for b in list {
-		u := unit(s, b)
-		if u == nil || u.kind != .Bumbler || u.feral do continue
-		disarm(u)
-		u.order = .Build
-		u.target = id
-		u.goal = p
-	}
+	for b in list do order_build(s, b, id)
 	return id, .None
 }
 
