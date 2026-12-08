@@ -51,6 +51,10 @@ main :: proc() {
 	settings.debug_overlay = true
 	if sc := os.get_env("SCENARIO", context.temp_allocator); sc != "" do settings.scenario = sc
 	game.init(s, settings)
+	// SELECT_BUMBLERS=1: start with your Bumblers selected.
+	if os.get_env("SELECT_BUMBLERS", context.temp_allocator) != "" {
+		for &u in s.units do u.selected = u.alive && u.team == .Player && u.kind == .Bumbler
+	}
 	// TUT_STEP=n: skip the tutorial ahead to step n.
 	if n := strconv.atoi(os.get_env("TUT_STEP", context.temp_allocator)); n > 0 {
 		for s.tut.step < n do game.press(s, .Skip)
