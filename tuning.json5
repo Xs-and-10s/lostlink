@@ -1,0 +1,62 @@
+// Lost Link tuning: every gameplay number lives here, and nothing in the
+// systems is hardcoded. It is compiled into the game (src/game/tuning.odin),
+// so edit it and rebuild (scripts/run_desktop.sh, or Run in Xcode).
+//
+// All values are placeholders until device playtests (docs/design.md, §0).
+// Leave a value out to get the default in tuning.odin.
+{
+  // Simulation clock. The sim advances in fixed ticks of 1/sim_hz seconds
+  // (movement runs every tick). Slower systems run every Nth tick.
+  sim_hz: 30,
+  mesh_hz: 10,      // signal propagation and feral checks
+  combat_hz: 10,    // targeting, firing, damage
+  ai_period: 2.0,   // seconds between enemy commander decisions
+
+  // Gestures (docs/gestures.md, §3). Times in seconds, distances in points.
+  gestures: {
+    chord_window: 0.08,     // fingers landing this close count as one gesture
+    count_lock: 0.15,       // after this the finger count stops growing
+    slop: 10,               // drift that still counts as not moving
+    tap_max: 0.25,
+    hold_min: 0.40,
+    hold_feedback: 0.15,    // the hold ring starts filling
+    swipe_min: 24,
+    encircle_min: 300,      // degrees of turning
+    encircle_path_min: 120, // shortest loop
+    encircle_round: 0.3,    // area enclosed vs a circle of the same length: a back-and-forth stroke is ~0
+    reversal: 150,          // degrees: sharper turns are doubling back, not looping
+    pinch_min: 0.25,        // spread change for a pinch/spread (fuse, split)
+    pinch_live: 0.08,       // spread change at which live zoom starts
+    rotate_min: 30,         // degrees
+    rotate_scale_tol: 0.15,
+    sample_step: 4,
+  },
+
+  // Units. hp, speed (u/s), link_range (u: how far this node's signal
+  // reaches), relay_factor (signal kept passing through it), size (u).
+  // A node's signal = the best in-range neighbour's signal x its own
+  // relay_factor, so HQ -> drone -> drone -> drone gives 0.6, 0.36, 0.216.
+  hq:        { hp: 2000, link_range: 20, relay_factor: 1.0, size: 2.2 },
+  tower:     { hp: 250,  link_range: 14, relay_factor: 0.8, size: 1.2 },
+  factory:   { hp: 400,  link_range: 8,  relay_factor: 0.8, size: 1.8 },
+  scrapyard: { hp: 150,  link_range: 0,  relay_factor: 0.8, size: 1.5 },
+  bumbler:   { hp: 40,  speed: 3.0, link_range: 6,  relay_factor: 0.6, size: 0.5 },
+  wasp:      { hp: 100, speed: 4.0, link_range: 6,  relay_factor: 0.6, size: 0.55 },
+  relay:     { hp: 50,  speed: 4.5, link_range: 12, relay_factor: 0.8, size: 0.6 },
+
+  mesh: {
+    hq_signal: 1.0,
+    feral_threshold: 0.3,   // below this a drone goes feral
+  },
+
+  // A feral drone re-decides every think_period s, picking the highest of:
+  // hold (hold_score), fight (fight_per_enemy x enemies within enemy_radius),
+  // return to the mesh (return_weight x (1 - signal)).
+  feral: {
+    think_period: 0.5,
+    hold_score: 0.3,
+    fight_per_enemy: 0.5,
+    return_weight: 0.8,
+    enemy_radius: 8,
+  },
+}

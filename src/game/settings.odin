@@ -1,0 +1,44 @@
+/*
+Playtest settings and tuning, both JSON5 files at the repo root compiled in
+with #load. Mark playtests on the phone, built from Xcode, where there's no
+command line, so the knobs live in files he can edit before pressing Run.
+(The pattern is Tiny Monopole's playtest.json5.)
+
+	playtest.json5  how it feels and which debug aids are on
+	tuning.json5    every gameplay number (Tuning, tuning.odin)
+
+A file that doesn't parse is reported and ignored, so a typo never stops the
+game. Tests and tools use DEFAULT_SETTINGS / DEFAULT_TUNING so the files
+can't change what they check.
+*/
+package game
+
+import "core:encoding/json"
+import "core:log"
+
+PLAYTEST_FILE :: #load("../../playtest.json5")
+
+Settings :: struct {
+	debug_overlay:   bool,
+	haptics:         bool,
+	haptic_strength: f32, // 0 (none) to 2; 1 is the tuned amount
+}
+
+DEFAULT_SETTINGS :: Settings {
+	debug_overlay   = false,
+	haptics         = true,
+	haptic_strength = 1,
+}
+
+load_settings :: proc() -> Settings {
+	st := DEFAULT_SETTINGS
+	from_file := st
+	if err := json.unmarshal(PLAYTEST_FILE, &from_file, .JSON5); err != nil {
+		log.errorf("playtest.json5: %v; using defaults", err)
+	} else {
+		st = from_file
+	}
+	st.haptic_strength = clamp(st.haptic_strength, 0, 2)
+	log.infof("playtest settings: %v", st)
+	return st
+}
