@@ -55,6 +55,19 @@ main :: proc() {
 	if os.get_env("SELECT_BUMBLERS", context.temp_allocator) != "" {
 		for &u in s.units do u.selected = u.alive && u.team == .Player && u.kind == .Bumbler
 	}
+	// BUILDINGS=1: a showcase of every building near your HQ (a busy
+	// Factory, a Tower, a site half built, a Tower cut off from the mesh).
+	if os.get_env("BUILDINGS", context.temp_allocator) != "" {
+		hq := s.units[s.hq[.Player]].pos
+		f := game.spawn(s, .Factory, .Player, hq + {9, -8})
+		s.units[f].queue[0] = .Wasp
+		s.units[f].queue_n = 1
+		game.spawn(s, .Tower, .Player, hq + {12, 2})
+		site := game.spawn(s, .Tower, .Player, hq + {2, -11})
+		s.units[site].built = 0.45
+		game.spawn(s, .Tower, .Player, hq + {40, 0}) // far out: no link
+		game.mesh_tick(s)
+	}
 	// TUT_STEP=n: skip the tutorial ahead to step n.
 	if n := strconv.atoi(os.get_env("TUT_STEP", context.temp_allocator)); n > 0 {
 		for s.tut.step < n do game.press(s, .Skip)

@@ -131,15 +131,8 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		arc(r, c, rad * 1.4, -math.PI / 2, math.TAU * u.built, TEAM_COLOR[u.team])
 	}
 	switch u.kind {
-	case .HQ:
-		fill_poly(r, c, rad, 6, 0, with_alpha(col, 0.85))
-		ring(r, c, rad * 1.25, with_alpha(col, 0.5))
-	case .Tower:
-		fill_poly(r, c, rad, 3, -math.PI / 2, with_alpha(col, 0.85))
-	case .Factory:
-		fill_poly(r, c, rad, 4, math.PI / 4, with_alpha(col, 0.85))
-	case .Scrapyard:
-		fill_poly(r, c, rad, 12, 0, with_alpha(col, 0.6)) // a round yard
+	case .HQ, .Tower, .Factory, .Scrapyard:
+		draw_building(r, s, u, c, rad, col)
 	case .Bumbler, .Wasp, .Relay:
 		draw_drone(r, s, c, rad, col, u)
 	}

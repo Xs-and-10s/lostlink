@@ -35,6 +35,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/effects.odin`    | Short-lived visual effects (tracers, blasts).                             |
 | `src/game/menu.odin`       | Main menu (TUTORIAL / MATCH) over an AI-vs-AI backdrop; modes.            |
 | `src/game/tutorial.odin`   | The ten-lesson tutorial: its map, steps, markers, SKIP.                   |
+| `src/game/building_draw.odin` | HQ, Tower, Factory, Scrapyard drawn with detail; sites get scaffolding. |
 | `src/game/ruin_draw.odin`  | Ruins drawn as wrecked buildings with salvage; pulse when harvestable.    |
 | `src/game/ghost.odin`      | The tutorial's ghost hand: each step's gesture acted out on a loop.       |
 | `src/game/sound.odin`      | Sound cues the game raises; `src/audio.odin` plays them.                  |
