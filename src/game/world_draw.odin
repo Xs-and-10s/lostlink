@@ -27,6 +27,7 @@ TREE_COLOR  :: [4]f32{0.16, 0.36, 0.2, 1}
 ARMED_COLOR :: [4]f32{1.0, 0.2, 0.15, 1}
 
 draw_world :: proc(r: ^sdl.Renderer, s: ^State) {
+	if s.mode == .Menu do menu_camera(s)
 	draw_world_grid(r, s)
 	draw_features(r, s)
 	draw_mesh(r, s)
@@ -34,7 +35,8 @@ draw_world :: proc(r: ^sdl.Renderer, s: ^State) {
 	for &u in s.units do if u.alive && !is_building(u.kind) do draw_unit(r, s, &u)
 	draw_shots(r, s)
 	draw_effects(r, s)
-	draw_hud(r, s)
+	if s.mode == .Menu do draw_menu(r, s)
+	else do draw_hud(r, s)
 }
 
 draw_world_grid :: proc(r: ^sdl.Renderer, s: ^State) {
@@ -154,7 +156,7 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 	if s.mesh_view && st.link_range > 0 && !u.feral {
 		ring(r, c, st.link_range * s.camera.zoom * s.px_per_pt, with_alpha(col, 0.15))
 	}
-	if (s.settings.debug_overlay || s.mesh_view) && u.kind != .HQ {
+	if (s.settings.debug_overlay || s.mesh_view) && u.kind != .HQ && s.mode != .Menu {
 		text(r, s, c.x + rad * 1.4, c.y - rad * 1.4, fmt.ctprintf("%d%%", int(u.signal * 100 + 0.5)), with_alpha(col, 0.7))
 	}
 }

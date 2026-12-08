@@ -87,11 +87,13 @@ draw_hud :: proc(r: ^sdl.Renderer, s: ^State) {
 		}
 		text(r, s, s.screen.x / 2 - pt(s, 110), s.screen.y / 2 - pt(s, 20), won ? "VICTORY" : "DEFEAT", won ? col : TEAM_COLOR[.Enemy])
 		text(r, s, s.screen.x / 2 - pt(s, 110), s.screen.y / 2, msg, {1, 1, 1, 0.9})
-		if s.frame_time - s.end_time > 1.5 do text(r, s, s.screen.x / 2 - pt(s, 110), s.screen.y / 2 + pt(s, 20), "tap to play again", {1, 1, 1, 0.6})
+		if s.frame_time - s.end_time > 1.5 do text(r, s, s.screen.x / 2 - pt(s, 110), s.screen.y / 2 + pt(s, 20), "tap for the menu", {1, 1, 1, 0.6})
 	}
 
 	if s.paused {
-		text(r, s, s.screen.x / 2 - pt(s, 30), s.screen.y / 2, "PAUSED", {1, 1, 1, 0.9})
+		text_centered(r, s, s.screen.x / 2, s.screen.y / 2 - pt(s, 10), "PAUSED", {1, 1, 1, 0.9})
+		text_centered(r, s, s.screen.x / 2, s.screen.y / 2 + pt(s, 6), "four-finger tap to resume", {1, 1, 1, 0.5})
+		draw_button(r, s, .Menu, "MENU")
 	}
 }
 

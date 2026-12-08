@@ -23,12 +23,21 @@ command :: proc(s: ^State, e: gestures.Event) {
 	live := e.phase == .Began || e.phase == .Changed
 	stop := e.phase == .Ended || e.phase == .Cancelled
 
-	// While paused, only unpausing works.
-	if s.paused && g != {4, .Tap} do return
-	// After the match: a tap starts the next one (after a moment, so a
+	// Menu and pause buttons.
+	if s.mode == .Menu || s.paused {
+		if ended && g == {1, .Tap} {
+			if b := button_at(s, e.pos); b != .None {
+				press(s, b)
+				return
+			}
+		}
+		// While paused, only unpausing works.
+		if s.mode == .Menu || g != {4, .Tap} do return
+	}
+	// After the match: a tap goes back to the menu (after a moment, so a
 	// gesture already in flight doesn't skip the result).
 	if s.outcome != .Playing {
-		if ended && g.motion == .Tap && s.frame_time - s.end_time > 1.5 do restart(s)
+		if ended && g.motion == .Tap && s.frame_time - s.end_time > 1.5 do start(s, .Menu)
 		return
 	}
 

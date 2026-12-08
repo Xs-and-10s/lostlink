@@ -222,3 +222,27 @@ tapping_a_ruin_with_drones_beside_it_harvests :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.units[b].order, game.Order.Harvest)
 	testing.expect(t, s.notice != nil && string(s.notice) == "no Scrapyard yet: they'll fill up and wait", "explains the missing Scrapyard")
 }
+
+// The menu: MATCH starts a match against the AI; pause → MENU goes back.
+@(test)
+menu_starts_a_match_and_pause_returns_to_it :: proc(t: ^testing.T) {
+	s := new(game.State, context.temp_allocator)
+	st := game.DEFAULT_SETTINGS
+	st.scenario = "menu"
+	game.init(s, st)
+	s.screen, s.px_per_pt = {852, 393}, 1
+	testing.expect_value(t, s.mode, game.Mode.Menu)
+	testing.expect_value(t, s.ai_teams, bit_set[game.Team]{.Player, .Enemy})
+	r := game.button_rect(s, .Match)
+	testing.expect_value(t, game.button_at(s, r.xy + r.zw / 2), game.Button.Match)
+	game.press(s, .Match)
+	testing.expect_value(t, s.mode, game.Mode.Match)
+	testing.expect_value(t, s.ai_teams, bit_set[game.Team]{.Enemy})
+	testing.expect_value(t, s.screen, [2]f32{852, 393}) // kept across the restart
+	s.paused = true
+	m := game.button_rect(s, .Menu)
+	testing.expect_value(t, game.button_at(s, m.xy + m.zw / 2), game.Button.Menu)
+	game.press(s, .Menu)
+	testing.expect_value(t, s.mode, game.Mode.Menu)
+	testing.expect(t, !s.paused, "the menu isn't paused")
+}

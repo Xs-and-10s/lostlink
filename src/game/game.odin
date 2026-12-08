@@ -20,6 +20,7 @@ MAX_TICKS_PER_FRAME :: 8 // after a long stall, drop time rather than spiral
 State :: struct {
 	settings: Settings,
 	tuning:   Tuning,
+	mode:     Mode, // menu, match, tutorial, sandbox (menu.odin)
 
 	// Clock.
 	tick:        u64, // fixed ticks since the match started
@@ -94,19 +95,39 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 	s.hq = {.Player = NO_UNIT, .Enemy = NO_UNIT}
 	s.info_unit = NO_UNIT
 	s.place_kind = .Tower
-	if settings.scenario == "sandbox" do setup_sandbox(s)
-	else do setup_match(s)
+	s.mode = mode_from_scenario(settings.scenario)
+	switch s.mode {
+	case .Sandbox:  setup_sandbox(s)
+	case .Match:    setup_match(s)
+	case .Tutorial: setup_match(s) // the tutorial's own setup lands with it
+	case .Menu:
+		setup_match(s)
+		s.ai_teams = {.Player, .Enemy} // AI vs AI behind the menu
+	}
 	mesh_tick(s)
 }
 
-// A new match with the same settings and tuning.
-restart :: proc(s: ^State) {
+// Start `mode` afresh, with the same settings and tuning.
+start :: proc(s: ^State, mode: Mode) {
 	settings, tuning, px, screen, safe := s.settings, s.tuning, s.px_per_pt, s.screen, s.safe
 	gestures.destroy(&s.recognizer)
 	delete(s.haptics)
 	s^ = {}
+	settings.scenario = MODE_SCENARIO[mode]
 	init(s, settings, tuning)
 	s.px_per_pt, s.screen, s.safe = px, screen, safe
+}
+
+MODE_SCENARIO := [Mode]string{
+	.Menu     = "menu",
+	.Match    = "match",
+	.Tutorial = "tutorial",
+	.Sandbox  = "sandbox",
+}
+
+// The same mode again.
+restart :: proc(s: ^State) {
+	start(s, s.mode)
 }
 
 // Called once per frame with the real elapsed time, and the clock touches
@@ -114,6 +135,7 @@ restart :: proc(s: ^State) {
 update :: proc(s: ^State, dt: f64, now: f64) {
 	s.frame_time += dt
 	input_update(s, now)
+	menu_update(s)
 	if s.paused {
 		s.accumulator = 0
 		return

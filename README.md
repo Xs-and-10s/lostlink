@@ -32,6 +32,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/victory.odin`    | Hack and destroy win conditions; defection.                               |
 | `src/game/ai.odin`         | Utility AI commander (either team).                                       |
 | `src/game/effects.odin`    | Short-lived visual effects (tracers, blasts).                             |
+| `src/game/menu.odin`       | Main menu (TUTORIAL / MATCH) over an AI-vs-AI backdrop; modes.            |
 | `src/game/match.odin`      | The vertical-slice map and starting forces.                               |
 | `src/game/feral.odin`      | Feral instincts: hold, fight, or fly back into signal.                    |
 | `src/game/movement.odin`   | Steering toward goals, separation.                                        |
@@ -99,13 +100,14 @@ scripts/run_desktop.sh release    # optimized
 ```
 
 Controls follow [docs/gestures.md](docs/gestures.md) (`src/game/commands.odin`).
-`playtest.json5` picks the scenario: `"match"` (the vertical slice, you vs
-the AI) or `"sandbox"`. In a match: tap a ruin with Bumblers selected to
+`playtest.json5` picks where to start: `"menu"` (TUTORIAL or MATCH; the
+pause screen and the end banner lead back to it), or straight into
+`"match"`, `"tutorial"` or `"sandbox"`. In a match: tap a ruin with Bumblers selected to
 harvest; on the HQ or a Factory, three-finger rotate turns its dial and
 three-finger tap queues a drone;
 three-finger hold on open ground for a placement ghost (rotate to change
 building); hold then loop round Bumblers to arm them. Tap after the end
-banner to restart. In the Mesh sandbox, fly a drone out of signal to watch it go feral and
+banner for the menu. In the Mesh sandbox, fly a drone out of signal to watch it go feral and
 come home. Four-finger hold shows every node's signal and link range.
 
 Mouse as fingers: drag is one finger. Hold `2`, `3` or `4` while pressing

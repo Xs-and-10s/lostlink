@@ -3,9 +3,10 @@
 // and press Run in Xcode or run scripts/run_desktop.sh.
 // Leave a setting out to get its default.
 {
-  // What to play: "match" (the vertical slice: you vs the AI) or "sandbox"
-  // (a few drones each side on an empty map, for playing with the Mesh).
-  scenario: "match",
+  // Where to start: "menu" (TUTORIAL or MATCH), or straight into "match"
+  // (you vs the AI), "tutorial", or "sandbox" (a few drones each side on an
+  // empty map, for playing with the Mesh).
+  scenario: "menu",
 
   // Touch and gesture overlay: a ring under each finger, its trail, and the
   // gesture the recognizer is seeing. F1 toggles it on desktop.
