@@ -28,8 +28,17 @@ Kind :: enum u8 {
 
 Order :: enum u8 {
 	None,
-	Move,
+	Move,        // fly to goal
+	Attack,      // chase and fight `target`
+	Attack_Move, // fly to goal, fighting whatever is met on the way
 }
+
+Stance :: enum u8 {
+	Fire_At_Will, // engage anything in range (the default; feral drones always do)
+	Hold_Fire,    // never start a fight
+}
+
+MAX_GROUPS :: 9
 
 Feral_Choice :: enum u8 {
 	Hold,
@@ -46,8 +55,11 @@ Unit :: struct {
 	hp:    f32,
 
 	// Orders (only while linked; a feral drone ignores them).
-	order: Order,
-	goal:  [2]f32,
+	order:  Order,
+	goal:   [2]f32,
+	target: Unit_Id,
+	stance: Stance,
+	group:  int, // 0 = none, else 1..MAX_GROUPS; one group per drone
 
 	// Mesh (mesh.odin), rebuilt every mesh tick.
 	signal: f32,     // 0..1
@@ -89,6 +101,7 @@ spawn :: proc(s: ^State, kind: Kind, team: Team, pos: [2]f32) -> Unit_Id {
 			pos    = pos,
 			hp     = stats(&s.tuning, kind).hp,
 			source = NO_UNIT,
+			target = NO_UNIT,
 			goal   = pos,
 			feral_goal = pos,
 		}

@@ -36,6 +36,7 @@ import "core:math/linalg"
 
 MAX_FINGERS :: 10
 MAX_DIGITS  :: 4
+MAX_PATH    :: 256 // centroid samples kept per gesture (lassos)
 
 Vec2 :: [2]f32
 
@@ -70,6 +71,7 @@ Event :: struct {
 	pos:         Vec2, // centroid of the fingers now
 	start:       Vec2, // centroid when the gesture started
 	delta:       Vec2, // centroid movement since the previous event of this gesture
+	radius:      f32,  // mean finger distance from the centroid now, points
 	scale:       f32,  // finger spread now / at the start (pinch < 1 < spread)
 	scale_step:  f32,  // spread change since the previous event, as a factor
 	rotation:    f32,  // radians turned since the start; positive is clockwise on screen
@@ -169,6 +171,8 @@ Recognizer :: struct {
 	has_seg:     bool,
 	turning:     f32, // radians, signed
 	path_len:    f32,
+	path:        [MAX_PATH]Vec2, // the centroid's path, for lassos
+	path_n:      int,
 
 	motion: Motion, // the continuous motion in progress, if any
 	events: [dynamic]Event,
@@ -235,6 +239,7 @@ finger_down :: proc(r: ^Recognizer, t: Touch) {
 		r.has_seg = false
 		r.turning = 0
 		r.path_len = 0
+		r.path_n = 0
 		r.state = .Forming
 		add_finger(r, t)
 	case .Forming:
@@ -338,6 +343,8 @@ lock :: proc(r: ^Recognizer) {
 	r.start_c = c
 	r.last_c = c
 	r.last_sample = c
+	r.path[0] = c
+	r.path_n = 1
 	sum: f32
 	for i in 0 ..< r.n do sum += linalg.length(r.fingers[i].start - c)
 	r.start_r = sum / f32(max(r.n, 1))
@@ -411,6 +418,15 @@ track :: proc(r: ^Recognizer) {
 		r.has_seg = true
 		r.last_sample = c
 		r.path_len += l
+		if r.path_n < MAX_PATH {
+			r.path[r.path_n] = c
+			r.path_n += 1
+		} else {
+			// Long path: keep every other sample and carry on.
+			for i in 0 ..< MAX_PATH / 2 do r.path[i] = r.path[i * 2]
+			r.path[MAX_PATH / 2] = c
+			r.path_n = MAX_PATH / 2 + 1
+		}
 	}
 }
 
@@ -524,6 +540,7 @@ emit :: proc(r: ^Recognizer, m: Motion, phase: Phase) {
 		pos        = c,
 		start      = r.start_c,
 		delta      = c - r.last_c,
+		radius     = r.n >= 2 ? spread(r, c) : 0,
 		scale      = s,
 		scale_step = r.last_scale > 0 ? s / r.last_scale : 1,
 		rotation   = rotation_now(r),
@@ -582,4 +599,26 @@ preview :: proc(r: ^Recognizer) -> Preview {
 		p.progress = 1
 	}
 	return p
+}
+
+// The centroid's path for the current or just-finished gesture (points).
+// Valid until the next gesture starts.
+path :: proc(r: ^Recognizer) -> []Vec2 {
+	return r.path[:r.path_n]
+}
+
+// Is p inside the closed polygon `poly` (even-odd rule)?
+inside :: proc(poly: []Vec2, p: Vec2) -> bool {
+	n := len(poly)
+	if n < 3 do return false
+	in_ := false
+	j := n - 1
+	for i in 0 ..< n {
+		a, b := poly[i], poly[j]
+		if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+			in_ = !in_
+		}
+		j = i
+	}
+	return in_
 }

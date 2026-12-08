@@ -26,6 +26,7 @@ draw_world :: proc(r: ^sdl.Renderer, s: ^State) {
 	draw_mesh(r, s)
 	for &u in s.units do if u.alive && is_building(u.kind) do draw_unit(r, s, &u)
 	for &u in s.units do if u.alive && !is_building(u.kind) do draw_unit(r, s, &u)
+	draw_hud(r, s)
 }
 
 draw_world_grid :: proc(r: ^sdl.Renderer, s: ^State) {
@@ -115,7 +116,15 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		draw_quad(r, c, rad, col, u.kind)
 	}
 	if u.selected do ring(r, c, rad * 1.9, with_alpha({1, 1, 1, 1}, 0.8))
-	if s.settings.debug_overlay && u.kind != .HQ {
+	if u.stance == .Hold_Fire && !u.feral {
+		// Hold fire: a slash through the drone.
+		set_color(r, with_alpha({1, 1, 1, 1}, 0.7))
+		sdl.RenderLine(r, c.x - rad * 1.3, c.y + rad * 1.3, c.x + rad * 1.3, c.y - rad * 1.3)
+	}
+	if s.mesh_view && st.link_range > 0 && !u.feral {
+		ring(r, c, st.link_range * s.camera.zoom * s.px_per_pt, with_alpha(col, 0.15))
+	}
+	if (s.settings.debug_overlay || s.mesh_view) && u.kind != .HQ {
 		text(r, s, c.x + rad * 1.4, c.y - rad * 1.4, fmt.ctprintf("%d%%", int(u.signal * 100 + 0.5)), with_alpha(col, 0.7))
 	}
 }

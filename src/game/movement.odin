@@ -15,13 +15,23 @@ movement_tick :: proc(s: ^State, dt: f32) {
 	for &u, i in s.units {
 		if !u.alive || is_building(u.kind) do continue
 		st := stats(&s.tuning, u.kind)
+		if !u.feral && u.order == .Attack {
+			// Chase the target; if it's gone, stop.
+			if tu := unit(s, u.target); tu != nil {
+				u.goal = tu.pos
+			} else {
+				u.order = .None
+				u.target = NO_UNIT
+				u.goal = u.pos
+			}
+		}
 		goal := u.feral ? u.feral_goal : u.goal
 		v: [2]f32
 		to := goal - u.pos
 		d := linalg.length(to)
 		if d > ARRIVE {
 			v = to / d * min(st.speed, d / dt)
-		} else if !u.feral {
+		} else if !u.feral && u.order != .Attack {
 			u.order = .None
 		}
 		// Separation from same-team drones.

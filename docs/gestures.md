@@ -1,8 +1,10 @@
 # Gestures — proposed grammar (for Mark's review)
 
-Status: **proposal, 2026-12-08.** Nothing here is wired to gameplay yet. The
-recognizer (step 2) only names gestures; the table in §2 maps names to
-commands, and that table is what needs your review.
+Status: **approved by Mark, 2026-12-08**, including the answers in §6.
+Wired in `src/game/commands.odin`: everything here except the commands whose
+systems don't exist yet (production and building placement, arming and
+detonating Bumblers, harvesting, strikes, fuse/split, macros), which land
+with those systems.
 
 ## 1. The grammar
 
@@ -146,7 +148,7 @@ is recognized, a firmer one when a deliberate one commits.
    2–4 fingers from the mouse with number keys, and the recorded-sequence
    tests cover the rest; real multi-touch needs the phone.
 
-## 6. Review round 1 (2026-12-08): proposed answers, pending Mark
+## 6. Review round 1 (2026-12-08): approved
 
 1. **Mixed lasso** (`OneDigitEncircleClock` around friends and foes): it
    selects only your own drones inside; enemies inside are ignored. With

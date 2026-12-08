@@ -37,6 +37,14 @@ State :: struct {
 
 	camera: Camera,
 
+	// UI state driven by commands (commands.odin).
+	paused:     bool,
+	mesh_view:  bool,    // 4-finger hold: signal on every node
+	info_unit:  Unit_Id, // 1-finger hold: info card
+	overview:   bool,    // 4-finger pinch: whole map
+	saved_camera: Camera, // where the overview returns to
+	area:       [3]f32,  // 2-finger hold: x, y, radius in points while held (radius 0 = none)
+
 	// Screen, in render pixels. draw() fills these in.
 	screen: [2]f32,
 	safe:   [4]f32, // safe area x, y, w, h
@@ -63,6 +71,7 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 	s.px_per_pt = 1
 	gestures.init(&s.recognizer, s.tuning.gestures)
 	s.hq = {.Player = NO_UNIT, .Enemy = NO_UNIT}
+	s.info_unit = NO_UNIT
 	setup_sandbox(s)
 }
 
@@ -71,6 +80,10 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 update :: proc(s: ^State, dt: f64, now: f64) {
 	s.frame_time += dt
 	input_update(s, now)
+	if s.paused {
+		s.accumulator = 0
+		return
+	}
 	step := 1.0 / f64(s.tuning.sim_hz)
 	s.accumulator += dt
 	n := 0

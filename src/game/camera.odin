@@ -9,7 +9,7 @@ Camera :: struct {
 	zoom:   f32,    // points per u
 }
 
-ZOOM_MIN :: f32(3)
+ZOOM_MIN :: f32(0.5)
 ZOOM_MAX :: f32(40)
 
 screen_pts :: proc(s: ^State) -> [2]f32 {

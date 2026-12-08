@@ -108,6 +108,6 @@ orders_are_ignored_while_feral :: proc(t: ^testing.T) {
 	w := game.spawn(s, .Wasp, .Player, {60, 10})
 	game.mesh_tick(s)
 	s.units[w].selected = true
-	game.order_move(s, {80, 80})
+	game.order_move(s, {80, 80}, .Move)
 	testing.expect_value(t, s.units[w].order, game.Order.None)
 }
