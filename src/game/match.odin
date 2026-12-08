@@ -25,6 +25,9 @@ setup_match :: proc(s: ^State) {
 		spawn(s, .Bumbler, team, at({23, 52}, flip, W))
 		spawn(s, .Wasp, team, at({26, 42}, flip, W))
 		spawn(s, .Relay, team, at({28, 45}, flip, W))
+		// A finished Scrapyard by the southern home ruin, so harvesting
+		// pays from the first trip (Mark, 2026-12-08).
+		spawn(s, .Scrapyard, team, at({27, 53}, flip, W))
 		s.alloy[team] = s.tuning.economy.start_alloy
 	}
 

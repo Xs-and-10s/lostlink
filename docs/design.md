@@ -11,7 +11,7 @@ Items marked **⚠** are contradictions or gaps. Items marked **✎** differ fro
 Small calls made while building the slice, all easy to change:
 
 - **Map:** 160×90 u, player HQ west at (20, 45), enemy mirrored east. Ruins near each base and a rich 800-scrap ruin in the middle; tree clusters are scenery for now (no wood yet).
-- **Start:** HQ, 3 Bumblers, 1 Wasp, 1 Relay, 200 alloy. The HQ builds Bumblers; the Factory builds Bumblers, Wasps and Relays. Queues refund on cancel.
+- **Start:** HQ, a Scrapyard by a home ruin (Mark, 2026-12-08: harvesting works from the first trip), 3 Bumblers, 1 Wasp, 1 Relay, 200 alloy. The tutorial still starts without one, to teach it. The HQ builds Bumblers; the Factory builds Bumblers, Wasps and Relays. Queues refund on cancel.
 - **Economy:** Bumblers carry 10 scrap from a ruin or shrapnel pile to a Scrapyard (or HQ), where it becomes alloy 1:1 on delivery. Dead units drop 30% of their cost as shrapnel. Buildings are paid at placement and built by Bumblers, and can only be placed where your mesh is ≥ 30%.
 - **Going feral clears orders**, so a feral worker doesn't keep flying out of signal after it comes home.
 - **Combat:** 10 Hz hitscan, Wasps fire while moving, stance Fire at will / Hold fire. Towers always fire. Arming a Bumbler costs 10 alloy and 3 s and pulses visibly.
@@ -26,7 +26,7 @@ Small calls made while building the slice, all easy to change:
 
 **Balance flags (not tuned, for playtests):**
 
-- AI-vs-AI matches end in about 13 minutes, longer than the 5–10 minute target.
+- AI-vs-AI matches end in about 13 minutes (16 with always-armed Bumblers, back to ~13 with the starting Scrapyard), longer than the 5–10 minute target.
 - A side with under 50 alloy and no Bumblers can never earn again. Probably wants a free trickle or a cheap HQ Bumbler floor.
 - Feral "hold" never wins a fight; feral drones mostly just die or come home.
 - Two identical AIs don't end in a draw: processing order gives one side a small edge. Fine for a slice, worth knowing.

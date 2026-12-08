@@ -500,3 +500,21 @@ buildings_need_signal_from_buildings :: proc(t: ^testing.T) {
 	testing.expect_value(t, game.can_place(s, .Player, .Tower, {43, 50}), game.Place_Error.No_Signal)
 	testing.expect_value(t, game.can_place(s, .Player, .Tower, {36, 50}), game.Place_Error.None)
 }
+
+// A match starts with a finished Scrapyard per side, in the mesh, clear of
+// the ruins; the tutorial starts without one (lesson 5 builds it).
+@(test)
+matches_start_with_a_scrapyard :: proc(t: ^testing.T) {
+	s := new(game.State, context.temp_allocator)
+	game.init(s)
+	for team in game.Team {
+		yard := game.nearest_own(s, team, .Scrapyard, s.units[s.hq[team]].pos)
+		testing.expectf(t, yard != game.NO_UNIT, "%v has a Scrapyard", team)
+		if yard == game.NO_UNIT do continue
+		testing.expect(t, s.units[yard].signal >= s.tuning.mesh.feral_threshold, "linked")
+		for &f in s.features do if f.alive && f.kind == .Ruin {
+			testing.expect(t, linalg.distance(f.pos, s.units[yard].pos) > f.size + s.tuning.scrapyard.size, "clear of ruins")
+		}
+	}
+	testing.expect_value(t, game.count_units(tutorial(), .Player, .Scrapyard, built_only = false), 0)
+}
