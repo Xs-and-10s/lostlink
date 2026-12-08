@@ -23,6 +23,8 @@
     swipe_min: 24,
     encircle_min: 300,      // degrees of turning
     encircle_path_min: 120, // shortest loop
+    encircle_round: 0.3,    // area enclosed vs a circle of the same length: a back-and-forth stroke is ~0
+    reversal: 150,          // degrees: sharper turns are doubling back, not looping
     pinch_min: 0.25,        // spread change for a pinch/spread (fuse, split)
     pinch_live: 0.08,       // spread change at which live zoom starts
     rotate_min: 30,         // degrees

@@ -106,6 +106,8 @@ Config :: struct {
 	swipe_min:         f32, // pt: centroid travel that makes a swipe
 	encircle_min:      f32, // degrees of turning that make an encircle
 	encircle_path_min: f32, // pt: shortest loop
+	encircle_round:    f32, // area enclosed / a circle's area with the same path length (back-and-forth = 0, circle = 1)
+	reversal:          f32, // degrees: a sharper turn than this is a reversal and adds no turning
 	pinch_min:         f32, // fraction the spread must change by (0.25 = 25%)
 	pinch_live:        f32, // fraction at which a live pinch begins, if nothing else has
 	rotate_min:        f32, // degrees
@@ -123,6 +125,8 @@ DEFAULT_CONFIG :: Config {
 	swipe_min         = 24,
 	encircle_min      = 300,
 	encircle_path_min = 120,
+	encircle_round    = 0.3,
+	reversal          = 150,
 	pinch_min         = 0.25,
 	pinch_live        = 0.08,
 	rotate_min        = 30,
@@ -412,7 +416,10 @@ track :: proc(r: ^Recognizer) {
 			// y is down, so a positive cross product turns clockwise on screen.
 			cross := r.last_seg.x * seg.y - r.last_seg.y * seg.x
 			dot := linalg.dot(r.last_seg, seg)
-			r.turning += math.atan2(cross, dot)
+			step := math.atan2(cross, dot)
+			// Doubling back (a pan left then right) is a reversal, not a
+			// turn: its sign is noise, so it mustn't count toward a loop.
+			if abs(step) < math.to_radians(r.config.reversal) do r.turning += step
 		}
 		r.last_seg = seg
 		r.has_seg = true
@@ -487,7 +494,7 @@ change :: proc(r: ^Recognizer) {
 finish :: proc(r: ^Recognizer) {
 	cfg := &r.config
 	held := r.now - r.t0
-	loop := abs(math.to_degrees(r.turning)) >= cfg.encircle_min && r.path_len >= cfg.encircle_path_min
+	loop := is_loop(r)
 	switch r.motion {
 	case .None:
 		if loop {
@@ -524,6 +531,26 @@ finish :: proc(r: ^Recognizer) {
 		emit(r, r.motion, .Ended)
 	case .Tap, .Encircle_Clock, .Encircle_Counter:
 	}
+}
+
+// A loop turns far enough, is long enough, and encloses real area: a
+// back-and-forth stroke turns but encloses nothing.
+is_loop :: proc(r: ^Recognizer) -> bool {
+	cfg := &r.config
+	if abs(math.to_degrees(r.turning)) < cfg.encircle_min || r.path_len < cfg.encircle_path_min do return false
+	circle := r.path_len * r.path_len / (4 * math.PI)
+	return abs(path_area(r.path[:r.path_n])) >= cfg.encircle_round * circle
+}
+
+// Signed area of the closed path (shoelace).
+path_area :: proc(p: []Vec2) -> f32 {
+	a: f32
+	n := len(p)
+	for i in 0 ..< n {
+		q := p[(i + 1) % n]
+		a += p[i].x * q.y - q.x * p[i].y
+	}
+	return a / 2
 }
 
 cancel :: proc(r: ^Recognizer) {

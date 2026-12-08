@@ -282,3 +282,44 @@ preview_fills_a_hold_ring :: proc(t: ^testing.T) {
 	g.update(&r, 0.5)
 	testing.expect_value(t, g.preview(&r).progress, 1)
 }
+
+// Mark, 2026-12-08: a two-finger pan left then right without lifting was
+// read as an encircle, which would cancel orders or save a group.
+Zigzag :: struct { legs: int, dist: f32, wobble: f32 }
+zigzag :: proc(i, n: int, u: f32, data: rawptr) -> Vec2 {
+	z := (^Zigzag)(data)
+	// Triangle wave across `legs` legs, with a slight vertical wobble like a real hand.
+	t := u * f32(z.legs)
+	leg := int(t)
+	f := t - f32(leg)
+	x := leg % 2 == 0 ? f : 1 - f
+	y := z.wobble * math.sin(u * math.TAU * 3)
+	return ring(i, n, CENTER + {x * z.dist, y}, SPREAD, 0.3)
+}
+
+@(test)
+back_and_forth_pan_is_not_an_encircle :: proc(t: ^testing.T) {
+	for legs in 2 ..= 6 {
+		for n in 1 ..= 2 {
+			z := Zigzag{legs, 200, 6}
+			evs := play(n, 0.4 * f64(legs), zigzag, &z)
+			for e in evs {
+				testing.expectf(t, e.gesture.motion != .Encircle_Clock && e.gesture.motion != .Encircle_Counter,
+					"%d legs, %d fingers: read as %s", legs, n, g.name(e.gesture))
+				testing.expectf(t, e.phase != .Cancelled, "%d legs, %d fingers: the pan was cancelled", legs, n)
+			}
+			expect_gesture(t, evs, {n, .Swipe})
+		}
+	}
+}
+
+@(test)
+a_loose_oval_still_encircles :: proc(t: ^testing.T) {
+	// Real loops are lopsided: an oval twice as wide as it is tall.
+	Oval :: struct {}
+	oval :: proc(i, n: int, u: f32, data: rawptr) -> Vec2 {
+		a := math.TAU * 1.05 * u - math.PI / 2
+		return ring(i, n, CENTER + {120 * math.cos(a), 60 * math.sin(a)}, SPREAD, 0.3)
+	}
+	for n in 1 ..= 3 do expect_gesture(t, play(n, 0.8, oval), {n, .Encircle_Clock})
+}
