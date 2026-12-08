@@ -17,6 +17,11 @@
   haptics: true,
   haptic_strength: 1,
 
+  // The tutorial's ghost fingertips: player blue, paled toward white by
+  // ghost_pale, filled at ghost_alpha, with a soft white rim.
+  ghost_alpha: 0.4,
+  ghost_pale: 0.45,
+
   // Temporary sound effects (tones made in code, until the real audio).
   sound: true,
   sound_volume: 0.6,

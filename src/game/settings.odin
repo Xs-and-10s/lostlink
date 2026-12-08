@@ -23,6 +23,8 @@ Settings :: struct {
 	debug_overlay:   bool,
 	haptics:         bool,
 	haptic_strength: f32, // 0 (none) to 2; 1 is the tuned amount
+	ghost_alpha:     f32, // tutorial ghost fingertips: fill opacity, 0 to 1
+	ghost_pale:      f32, // how far player blue is lightened toward white, 0 to 1
 	sound:           bool,
 	sound_volume:    f32, // 0 to 1
 }
@@ -32,6 +34,8 @@ DEFAULT_SETTINGS :: Settings {
 	debug_overlay   = false,
 	haptics         = true,
 	haptic_strength = 1,
+	ghost_alpha     = 0.4,
+	ghost_pale      = 0.45,
 	sound           = true,
 	sound_volume    = 0.6,
 }
@@ -46,6 +50,8 @@ load_settings :: proc() -> Settings {
 	}
 	st.haptic_strength = clamp(st.haptic_strength, 0, 2)
 	st.sound_volume = clamp(st.sound_volume, 0, 1)
+	st.ghost_alpha = clamp(st.ghost_alpha, 0, 1)
+	st.ghost_pale = clamp(st.ghost_pale, 0, 1)
 	log.infof("playtest settings: %v", st)
 	return st
 }

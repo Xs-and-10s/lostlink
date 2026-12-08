@@ -111,8 +111,11 @@ draw_ghost :: proc(r: ^sdl.Renderer, s: ^State) {
 	}
 
 	white := [4]f32{1, 1, 1, 1}
+	// Player blue, paled, so it reads as "you" but not as a unit (Mark).
+	tint := linalg.lerp(TEAM_COLOR[.Player], white, s.settings.ghost_pale)
+	alpha := s.settings.ghost_alpha
 	if trail_n >= 2 {
-		set_color(r, with_alpha(white, 0.35 * fade))
+		set_color(r, with_alpha(tint, alpha * fade))
 		for i in 1 ..< trail_n do sdl.RenderLine(r, trail[i - 1].x, trail[i - 1].y, trail[i].x, trail[i].y)
 	}
 	// A press: the hold ring fills for holds.
@@ -132,8 +135,9 @@ draw_ghost :: proc(r: ^sdl.Renderer, s: ^State) {
 			p += spread * [2]f32{math.cos(a), math.sin(a)}
 		}
 		rad := pt(s, 15) * tap_pulse
-		if down do fill_poly(r, p, rad, 16, 0, with_alpha(white, 0.3 * fade))
-		ring(r, p, rad, with_alpha(white, (down ? 0.85 : 0.4) * fade))
+		if down do fill_poly(r, p, rad, 16, 0, with_alpha(tint, alpha * fade))
+		else do fill_poly(r, p, rad, 16, 0, with_alpha(tint, alpha * 0.35 * fade))
+		ring(r, p, rad + pt(s, 1), with_alpha(white, (down ? 0.55 : 0.3) * fade)) // soft white rim
 	}
 }
 
