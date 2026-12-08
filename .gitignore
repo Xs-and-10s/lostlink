@@ -1,0 +1,7 @@
+/build/
+/vendor/
+/ios/*.xcodeproj/
+/ios/Info.plist
+/ios/local.env
+.DS_Store
+*.dSYM/

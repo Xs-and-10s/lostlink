@@ -1,0 +1,14 @@
+// Lost Link tuning: every gameplay number lives here, and nothing in the
+// systems is hardcoded. It is compiled into the game (src/game/tuning.odin),
+// so edit it and rebuild (scripts/run_desktop.sh, or Run in Xcode).
+//
+// All values are placeholders until device playtests (docs/design.md, §0).
+// Leave a value out to get the default in tuning.odin.
+{
+  // Simulation clock. The sim advances in fixed ticks of 1/sim_hz seconds
+  // (movement runs every tick). Slower systems run every Nth tick.
+  sim_hz: 30,
+  mesh_hz: 10,      // signal propagation and feral checks
+  combat_hz: 10,    // targeting, firing, damage
+  ai_period: 2.0,   // seconds between enemy commander decisions
+}
