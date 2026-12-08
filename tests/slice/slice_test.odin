@@ -201,3 +201,24 @@ an_ai_vs_ai_match_ends :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, s.outcome != .Playing, "no result in 30 minutes")
 }
+
+// Mark's playtest: tapping a ruin with Bumblers already next to it must
+// order a harvest, not reselect the nearby drone, and say when there's no
+// Scrapyard to take the scrap.
+@(test)
+tapping_a_ruin_with_drones_beside_it_harvests :: proc(t: ^testing.T) {
+	s := empty()
+	ruin := game.add_feature(s, .Ruin, {30, 50}, 400)
+	a := game.spawn(s, .Bumbler, .Player, {24, 50})
+	b := game.spawn(s, .Bumbler, .Player, {31.5, 52.2}) // hovering at the ruin's edge
+	game.mesh_tick(s)
+	s.units[a].selected = true
+	s.units[b].selected = true
+	f := game.feature(s, ruin)
+	// Tap on the ruin's body, between its centre and the hovering drone.
+	tap := f.pos + {0.6, 0.8}
+	game.tap_command(s, game.world_to_pts(s, tap))
+	testing.expect_value(t, s.units[a].order, game.Order.Harvest)
+	testing.expect_value(t, s.units[b].order, game.Order.Harvest)
+	testing.expect(t, s.notice != nil && string(s.notice) == "no Scrapyard yet: they'll fill up and wait", "explains the missing Scrapyard")
+}

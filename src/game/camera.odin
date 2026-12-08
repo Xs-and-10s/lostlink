@@ -26,6 +26,11 @@ pts_to_world :: proc(s: ^State, p: [2]f32) -> [2]f32 {
 	return (p - screen_pts(s) / 2) / s.camera.zoom + s.camera.center
 }
 
+// Map units to points (the inverse of pts_to_world).
+world_to_pts :: proc(s: ^State, p: [2]f32) -> [2]f32 {
+	return (p - s.camera.center) * s.camera.zoom + screen_pts(s) / 2
+}
+
 camera_pan :: proc(s: ^State, delta_pts: [2]f32) {
 	s.camera.center -= delta_pts / s.camera.zoom
 	s.camera.center.x = clamp(s.camera.center.x, 0, s.map_size.x)

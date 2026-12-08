@@ -133,6 +133,12 @@ tap_command :: proc(s: ^State, at: [2]f32) {
 	}
 	p := pts_to_world(s, at)
 	reach := PICK_PTS / s.camera.zoom
+	// A tap right on a ruin, with Bumblers selected, is a harvest order even
+	// when drones hover nearby (they often do: they're harvesting it).
+	if pile := nearest_scrap(s, p, 0); pile != NO_FEATURE && selected_bumblers(s) > 0 && !own_unit_under(s, p) {
+		harvest_command(s, pile, p)
+		return
+	}
 	if own := nearest_unit(s, p, reach, Team.Player); own != NO_UNIT {
 		select_only(s, own)
 		return
@@ -141,23 +147,51 @@ tap_command :: proc(s: ^State, at: [2]f32) {
 		order_attack(s, foe)
 		return
 	}
-	// A ruin or scrap pile: selected Bumblers harvest it, the rest go there.
 	if pile := nearest_scrap(s, p, reach); pile != NO_FEATURE {
-		n := 0
-		for &u, i in s.units {
-			if !u.alive || !u.selected || u.feral do continue
-			if u.kind == .Bumbler && !u.armed {
-				order_harvest(s, Unit_Id(i), pile)
-			} else {
-				u.order = .Move
-				u.target = NO_UNIT
-				u.goal = p + formation_slot(n + 3)
-			}
-			n += 1
-		}
+		harvest_command(s, pile, p)
 		return
 	}
 	order_move(s, p, .Move)
+}
+
+// A ruin or scrap pile: selected Bumblers harvest it, the rest go there.
+// Says why when it can't work, because a silent failure looks like a missed
+// tap.
+harvest_command :: proc(s: ^State, pile: Feature_Id, p: [2]f32) {
+	n, harvesters := 0, 0
+	for &u, i in s.units {
+		if !u.alive || !u.selected || u.feral do continue
+		if u.kind == .Bumbler && !u.armed {
+			order_harvest(s, Unit_Id(i), pile)
+			harvesters += 1
+		} else {
+			u.order = .Move
+			u.target = NO_UNIT
+			u.goal = p + formation_slot(n + 3)
+		}
+		n += 1
+	}
+	f := feature(s, pile)
+	switch {
+	case n == 0:
+	case harvesters == 0:
+		notify(s, "only unarmed Bumblers harvest")
+	case signal_at(s, .Player, f.pos) < s.tuning.mesh.feral_threshold:
+		notify(s, "that ruin is outside your mesh: they'll go feral")
+	case nearest_own(s, .Player, .Scrapyard, f.pos) == NO_UNIT:
+		notify(s, "no Scrapyard yet: they'll fill up and wait")
+	}
+}
+
+selected_bumblers :: proc(s: ^State) -> int {
+	n := 0
+	for &u in s.units do if u.alive && u.selected && u.kind == .Bumbler && !u.feral do n += 1
+	return n
+}
+
+// An own unit's body (not just its tap reach) covers `p`.
+own_unit_under :: proc(s: ^State, p: [2]f32) -> bool {
+	return nearest_unit(s, p, 0, Team.Player) != NO_UNIT
 }
 
 // A swipe that starts on the selection: attack-move to where it ends.
