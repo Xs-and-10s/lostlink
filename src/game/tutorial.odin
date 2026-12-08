@@ -130,10 +130,12 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 		proc(s: ^State) -> bool { return count_units(s, .Player, .Wasp) > s.tut.wasp_mark },
 		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Factory) }},
 	// 8 Fight
-	{"8/10 FIGHT", {"Feral enemy drones! Select your Wasps, tap an enemy", "to attack, or SWIPE from them to attack-move."},
+	{"8/10 FIGHT", {"Feral enemy Wasps (follow the marker)! Select your Wasps,", "tap an enemy to attack, or SWIPE from them to attack-move."},
 		proc(s: ^State) {
 			a := anchor(s)
-			s.tut.patrol = {spawn(s, .Wasp, .Enemy, a + {7, 5}), spawn(s, .Wasp, .Enemy, a + {8, 3})}
+			// Far enough off to spot them coming (Mark's playtest: next to a
+			// building they were hard to see and caught Bumblers).
+			s.tut.patrol = {spawn(s, .Wasp, .Enemy, a + {18, 6}), spawn(s, .Wasp, .Enemy, a + {19, 3})}
 			for id in s.tut.patrol do if u := unit(s, id); u != nil do u.hp = 40
 		},
 		proc(s: ^State) -> bool { return unit(s, s.tut.patrol[0]) == nil && unit(s, s.tut.patrol[1]) == nil },
@@ -143,11 +145,17 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 		}},
 	// 9 Bumbler bombs
 	{"9/10 BUMBLER BOMBS", {"Hold ONE finger on a Bumbler, then without lifting", "loop around your Bumblers to ARM them (10 alloy each)."},
-		proc(s: ^State) { s.alloy[.Player] = max(s.alloy[.Player], 50) },
+		proc(s: ^State) {
+			s.alloy[.Player] = max(s.alloy[.Player], 50)
+			top_up_bumblers(s)
+		},
 		proc(s: ^State) -> bool { return any_own(s, .Bumbler, proc(u: ^Unit) -> bool { return u.armed || u.arming }) },
 		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Bumbler) }},
 	{"9/10 BUMBLER BOMBS", {"Select armed Bumblers, then loop CLOCKWISE around", "the lost enemy Relay: they dive and blow up."},
-		proc(s: ^State) { s.tut.target = spawn(s, .Relay, .Enemy, anchor(s) + {8, -4}) },
+		proc(s: ^State) {
+			top_up_bumblers(s)
+			s.tut.target = spawn(s, .Relay, .Enemy, anchor(s) + {10, -4})
+		},
 		proc(s: ^State) -> bool { return unit(s, s.tut.target) == nil },
 		proc(s: ^State) -> ([2]f32, bool) {
 			if u := unit(s, s.tut.target); u != nil do return u.pos, true
@@ -195,6 +203,15 @@ tutorial_update :: proc(s: ^State) {
 any_own :: proc(s: ^State, kind: Kind, pred: proc(u: ^Unit) -> bool) -> bool {
 	for &u in s.units do if u.alive && u.team == .Player && u.kind == kind && pred(&u) do return true
 	return false
+}
+
+// Back to 3 Bumblers by the HQ, so a lost fight can't block the lesson.
+top_up_bumblers :: proc(s: ^State) {
+	hq := unit(s, s.hq[.Player])
+	if hq == nil do return
+	for i := count_units(s, .Player, .Bumbler); i < 3; i += 1 {
+		spawn(s, .Bumbler, .Player, hq.pos + {4, f32(i) * 1.5 - 1.5})
+	}
 }
 
 any_own_feral :: proc(s: ^State) -> bool {
@@ -248,6 +265,23 @@ draw_tutorial :: proc(r: ^sdl.Renderer, s: ^State) {
 		if p, ok := st.marker(s); ok {
 			c := to_px(s, p)
 			pulse := 0.5 + 0.5 * math.sin(f32(s.frame_time) * 6)
+			// Off screen: an arrow at the edge, pointing at it.
+			m := pt(s, 30)
+			lo := [2]f32{s.safe[0] + m, s.safe[1] + m}
+			hi := [2]f32{s.safe[0] + s.safe[2] - m, s.safe[1] + s.safe[3] - m}
+			if c.x < lo.x || c.y < lo.y || c.x > hi.x || c.y > hi.y {
+				mid := s.screen / 2
+				d := linalg.normalize(c - mid)
+				// Walk from the middle toward it until the edge box.
+				tx := d.x != 0 ? ((d.x > 0 ? hi.x : lo.x) - mid.x) / d.x : 1e9
+				ty := d.y != 0 ? ((d.y > 0 ? hi.y : lo.y) - mid.y) / d.y : 1e9
+				e := mid + d * min(tx, ty)
+				side := [2]f32{-d.y, d.x}
+				sz := pt(s, 14 + 4 * pulse)
+				fill_tri(r, e + d * sz, e - d * sz * 0.5 + side * sz * 0.7, e - d * sz * 0.5 - side * sz * 0.7, with_alpha({1, 0.85, 0.5, 1}, 0.6 + 0.4 * pulse))
+				draw_button(r, s, .Skip, "SKIP")
+				return
+			}
 			rad := pt(s, 22 + 6 * pulse)
 			ring(r, c, rad, with_alpha({1, 0.85, 0.5, 1}, 0.5 + 0.5 * pulse))
 			ring(r, c, rad + pt(s, 3), with_alpha({1, 0.85, 0.5, 1}, 0.3))

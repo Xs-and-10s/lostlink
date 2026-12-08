@@ -107,11 +107,16 @@ command :: proc(s: ^State, e: gestures.Event) {
 		case .Rotate_Clock, .Rotate_Counter:
 			dir := g.motion == .Rotate_Clock ? 1 : -1
 			if ended {
-				if b != NO_UNIT do turn_dial(s, b, dir)
-				else do toggle_stance(s)
+				if b != NO_UNIT {
+					turn_dial(s, b, dir)
+					show_dial(s, b)
+				} else {
+					toggle_stance(s)
+				}
 			}
 		case .Tap:
 			if ended && b != NO_UNIT {
+				show_dial(s, b)
 				if !queue_drone(s, b, s.units[b].dial) do notify(s, "can't queue: alloy or queue full")
 			}
 		case .Encircle_Counter:
@@ -482,6 +487,13 @@ placement :: proc(s: ^State, e: gestures.Event, on_building: Unit_Id) {
 	case .Cancelled:
 		s.placing = false
 	}
+}
+
+// Show a building's dial in the picker strip for a moment (the fingers
+// that turned it cover the building).
+show_dial :: proc(s: ^State, b: Unit_Id) {
+	s.dial_shown = b
+	s.dial_until = s.frame_time + 2.5
 }
 
 notify :: proc(s: ^State, msg: cstring) {

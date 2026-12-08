@@ -24,16 +24,36 @@ draw_hud :: proc(r: ^sdl.Renderer, s: ^State) {
 	// Area select, while two fingers hold.
 	if s.area.z > 0 do ring(r, s.area.xy * k, s.area.z * k, with_alpha(col, 0.8))
 
-	// Info card, while one finger holds a unit.
+	// Info card, while one finger holds a unit: a panel at the top left,
+	// under the alloy, never under the finger.
 	if u := unit(s, s.info_unit); u != nil {
 		st := stats(&s.tuning, u.kind)
-		c := to_px(s, u.pos)
-		x := c.x + pt(s, 24)
-		y := c.y - pt(s, 40)
-		text(r, s, x, y, fmt.ctprintf("%v", u.kind), col)
-		text(r, s, x, y + pt(s, 12), fmt.ctprintf("HP %d/%d", int(u.hp), int(st.hp)), col)
-		text(r, s, x, y + pt(s, 24), fmt.ctprintf("signal %d%%%s", int(u.signal * 100 + 0.5), u.feral ? " FERAL" : ""), u.feral ? FERAL_COLOR : col)
-		text(r, s, x, y + pt(s, 36), u.stance == .Hold_Fire ? "hold fire" : "fire at will", col)
+		x := s.safe[0] + pt(s, 12)
+		y := s.safe[1] + pt(s, 64)
+		lines: [5]cstring
+		n := 0
+		lines[n] = fmt.ctprintf("%v", u.kind); n += 1
+		lines[n] = fmt.ctprintf("HP %d / %d", int(u.hp), int(st.hp)); n += 1
+		lines[n] = fmt.ctprintf("signal %d%%%s", int(u.signal * 100 + 0.5), u.feral ? "  FERAL" : ""); n += 1
+		if is_drone(u.kind) {
+			lines[n] = u.stance == .Hold_Fire ? "hold fire" : "fire at will"; n += 1
+		}
+		if u.kind == .Bumbler {
+			lines[n] = u.armed ? "ARMED" : u.arming ? "arming..." : fmt.ctprintf("carrying %d", int(u.carry)); n += 1
+		}
+		lh := pt(s, 15)
+		panel := sdl.FRect{x - pt(s, 6), y - pt(s, 6), pt(s, 170), lh * f32(n) + pt(s, 8)}
+		set_color(r, with_alpha(GROUND, 0.9))
+		sdl.RenderFillRect(r, &panel)
+		set_color(r, with_alpha(col, 0.6))
+		sdl.RenderRect(r, &panel)
+		for i in 0 ..< n {
+			c := i == 0 ? col : [4]f32{1, 1, 1, 0.95}
+			if i == 2 && u.feral do c = FERAL_COLOR
+			text(r, s, x, y + lh * f32(i), lines[i], c)
+		}
+		// And a ring on the unit itself.
+		ring(r, to_px(s, u.pos), pt(s, 18), with_alpha({1, 1, 1, 1}, 0.6))
 	}
 
 	// Alloy and hack progress, top left inside the safe area.
@@ -67,14 +87,25 @@ draw_hud :: proc(r: ^sdl.Renderer, s: ^State) {
 		c := s.place_at * k
 		rad := stats(&s.tuning, s.place_kind).size * s.camera.zoom * k
 		ring(r, c, rad, gc)
-		text(r, s, c.x + rad + pt(s, 6), c.y - pt(s, 4), fmt.ctprintf("%v %d", s.place_kind, int(stats(&s.tuning, s.place_kind).cost)), gc)
+
 		if s.place_kind == .Tower {
 			ring(r, c, stats(&s.tuning, .Tower).link_range * s.camera.zoom * k, with_alpha(gc, 0.25))
 		}
 	}
 
+	// The picker strip: what the three-finger twist picks, at the top of the
+	// screen where the hand isn't.
+	if s.placing {
+		kinds := PLACEABLE
+		picker_strip(r, s, "BUILD", kinds[:], s.place_kind)
+	} else if b := unit(s, s.dial_shown); b != nil && s.frame_time < s.dial_until {
+		opts := [3]Kind{.Bumbler, .Wasp, .Relay}
+		n := b.kind == .HQ ? 1 : 3
+		picker_strip(r, s, b.kind == .HQ ? "HQ MAKES" : "FACTORY MAKES", opts[:n], b.dial)
+	}
+
 	if s.notice != nil && s.frame_time - s.notice_at < 2 {
-		ny := s.safe[1] + pt(s, s.mode == .Tutorial ? 62 : 22)
+		ny := s.safe[1] + pt(s, s.mode == .Tutorial ? 100 : 60)
 		text_centered(r, s, s.screen.x / 2, ny, s.notice, {1, 0.85, 0.5, 1})
 	}
 
@@ -108,4 +139,33 @@ hack_bar :: proc(r: ^sdl.Renderer, s: ^State, x, y, progress: f32, label: cstrin
 	sdl.RenderFillRect(r, &sdl.FRect{bx, y, w, pt(s, 7)})
 	set_color(r, col)
 	sdl.RenderFillRect(r, &sdl.FRect{bx, y, w * f, pt(s, 7)})
+}
+
+// A row of choices with the current one boxed, and each one's cost.
+picker_strip :: proc(r: ^sdl.Renderer, s: ^State, title: cstring, kinds: []Kind, current: Kind) {
+	col := TEAM_COLOR[.Player]
+	cw := pt(s, 104)
+	top := s.safe[1] + pt(s, s.mode == .Tutorial ? 66 : 22)
+	h := pt(s, 36)
+	total := cw * f32(len(kinds))
+	x0 := s.screen.x / 2 - total / 2
+	panel := sdl.FRect{x0 - pt(s, 4), top - pt(s, 14), total + pt(s, 8), h + pt(s, 18)}
+	set_color(r, with_alpha(GROUND, 0.9))
+	sdl.RenderFillRect(r, &panel)
+	text_centered(r, s, s.screen.x / 2, top - pt(s, 12), title, with_alpha(col, 0.7))
+	for k, i in kinds {
+		x := x0 + cw * f32(i)
+		on := k == current
+		box := sdl.FRect{x + pt(s, 2), top, cw - pt(s, 4), h}
+		if on {
+			set_color(r, with_alpha(col, 0.3))
+			sdl.RenderFillRect(r, &box)
+		}
+		set_color(r, with_alpha(col, on ? 1 : 0.35))
+		sdl.RenderRect(r, &box)
+		tc: [4]f32 = on ? {1, 1, 1, 1} : {1, 1, 1, 0.5}
+		text_centered(r, s, x + cw / 2, top + pt(s, 6), fmt.ctprintf("%v", k), tc)
+		afford := s.alloy[.Player] >= stats(&s.tuning, k).cost
+		text_centered(r, s, x + cw / 2, top + pt(s, 20), fmt.ctprintf("%d", int(stats(&s.tuning, k).cost)), afford ? with_alpha(SCRAP_COLOR, on ? 1 : 0.5) : [4]f32{1, 0.3, 0.2, 0.9})
+	}
 }

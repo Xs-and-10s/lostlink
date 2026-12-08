@@ -58,8 +58,12 @@ draw_mesh :: proc(r: ^sdl.Renderer, s: ^State) {
 	for &u, i in s.units {
 		if !u.alive || u.source == NO_UNIT do continue
 		src := &s.units[u.source]
-		col := TEAM_COLOR[u.team]
-		a := clamp(u.signal, 0.08, 1)
+		// Brightness follows signal, from faint just above the feral line to
+		// full at 100%, and weak links shade toward feral amber.
+		thr := s.tuning.mesh.feral_threshold
+		k := clamp((u.signal - thr) / max(1 - thr, 0.01), 0, 1)
+		col := linalg.lerp(FERAL_COLOR, TEAM_COLOR[u.team], min(k * 2.5, 1))
+		a := 0.12 + 0.88 * k * k
 		seed := u32(i) * 2654435761 ~ frame * 40503
 		lightning(r, s, src.pos, u.pos, with_alpha(col, a), seed)
 		if u.signal > 0.6 {
@@ -127,9 +131,9 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 	case .Factory:
 		fill_poly(r, c, rad, 4, math.PI / 4, with_alpha(col, 0.85))
 	case .Scrapyard:
-		fill_poly(r, c, rad, 5, -math.PI / 2, with_alpha(col, 0.6))
+		fill_poly(r, c, rad, 12, 0, with_alpha(col, 0.6)) // a round yard
 	case .Bumbler, .Wasp, .Relay:
-		draw_quad(r, c, rad, col, u.kind)
+		draw_drone(r, s, c, rad, col, u)
 	}
 	if u.kind == .Bumbler {
 		if u.carry > 0 do fill_poly(r, c + {0, rad * 0.9}, rad * 0.3, 4, 0, SCRAP_COLOR)
@@ -162,20 +166,57 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 	}
 }
 
-// A quadcopter from above: an X frame with four rotors.
-draw_quad :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad: f32, col: [4]f32, kind: Kind) {
+// Drones, temporary looks until the visual pass. Each kind has its own
+// silhouette and drawn size (gameplay size stays in tuning):
+//
+//	Bumbler  small, fat round striped body, short arms (a bee)
+//	Wasp     big, long arrow body pointing where it flies, gun barrel
+//	Relay    medium, thin frame, antenna mast and a halo
+DRAW_SCALE := [Kind]f32{.Bumbler = 1.0, .Wasp = 1.6, .Relay = 1.15, .HQ = 1, .Tower = 1, .Factory = 1, .Scrapyard = 1}
+
+draw_drone :: proc(r: ^sdl.Renderer, s: ^State, ctr: [2]f32, rad0: f32, col: [4]f32, u: ^Unit) {
+	rad := rad0 * DRAW_SCALE[u.kind]
+	// Facing: where it's flying, else east for us and west for them.
+	dir := [2]f32{u.team == .Player ? 1 : -1, 0}
+	if l := linalg.length(u.vel); l > 0.05 do dir = u.vel / l
+	side := [2]f32{-dir.y, dir.x}
 	set_color(r, col)
+	arms := u.kind == .Bumbler ? f32(0.7) : 1
 	for k in 0 ..< 4 {
 		a := math.PI / 4 + f32(k) * math.PI / 2
-		tip := ctr + rad * [2]f32{math.cos(a), math.sin(a)}
+		tip := ctr + rad * arms * [2]f32{math.cos(a), math.sin(a)}
 		sdl.RenderLine(r, ctr.x, ctr.y, tip.x, tip.y)
-		ring(r, tip, rad * 0.45, col)
+		ring(r, tip, rad * (u.kind == .Wasp ? 0.35 : 0.4), col)
 	}
-	switch kind {
-	case .Wasp:  fill_poly(r, ctr, rad * 0.45, 3, -math.PI / 2, col) // gun drone: a pointed body
-	case .Relay: ring(r, ctr, rad * 1.5, with_alpha(col, 0.6))      // antenna halo
-	case .Bumbler, .HQ, .Tower, .Factory, .Scrapyard: fill_poly(r, ctr, rad * 0.35, 8, 0, col)
+	#partial switch u.kind {
+	case .Bumbler:
+		fill_poly(r, ctr, rad * 0.6, 10, 0, col)
+		// Two dark stripes across the body.
+		set_color(r, GROUND)
+		for k in ([2]f32{-0.2, 0.2}) {
+			a := ctr + dir * rad * k
+			sdl.RenderLine(r, a.x - side.x * rad * 0.55, a.y - side.y * rad * 0.55, a.x + side.x * rad * 0.55, a.y + side.y * rad * 0.55)
+		}
+	case .Wasp:
+		// An arrow body and a gun barrel out front.
+		nose := ctr + dir * rad * 0.9
+		tail := ctr - dir * rad * 0.6
+		fill_tri(r, nose, tail + side * rad * 0.35, tail - side * rad * 0.35, col)
+		gun := ctr + dir * rad * 1.5
+		set_color(r, col)
+		sdl.RenderLine(r, nose.x, nose.y, gun.x, gun.y)
+	case .Relay:
+		fill_poly(r, ctr, rad * 0.25, 6, 0, col)
+		ring(r, ctr, rad * 1.5, with_alpha(col, 0.6))
+		ring(r, ctr, rad * 1.8, with_alpha(col, 0.25))
 	}
+}
+
+fill_tri :: proc(r: ^sdl.Renderer, a, b, d: [2]f32, col: [4]f32) {
+	fc := sdl.FColor{col.r, col.g, col.b, col.a}
+	verts := [3]sdl.Vertex{{position = {a.x, a.y}, color = fc}, {position = {b.x, b.y}, color = fc}, {position = {d.x, d.y}, color = fc}}
+	sdl.SetRenderDrawBlendMode(r, {.BLEND})
+	sdl.RenderGeometry(r, nil, &verts[0], 3, nil, 0)
 }
 
 fill_poly :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad: f32, sides: int, rot: f32, col: [4]f32) {
@@ -206,8 +247,11 @@ draw_features :: proc(r: ^sdl.Renderer, s: ^State) {
 			// A broken block: two offset squares.
 			fill_poly(r, c, rad, 4, 0.3, with_alpha(RUIN_COLOR, 0.8))
 			fill_poly(r, c + rad * [2]f32{0.4, -0.3}, rad * 0.55, 4, 0.9, with_alpha(RUIN_COLOR, 0.6))
+			// What's left, under it.
+			if s.camera.zoom >= 4 do text_centered(r, s, c.x, c.y + rad + pt(s, 3), fmt.ctprintf("%d", int(f.amount + 0.5)), with_alpha(SCRAP_COLOR, 0.9))
 		case .Scrap:
 			fill_poly(r, c, rad, 5, f.pos.x, with_alpha(SCRAP_COLOR, 0.7))
+			if s.camera.zoom >= 4 do text_centered(r, s, c.x, c.y + rad + pt(s, 3), fmt.ctprintf("%d", int(f.amount + 0.5)), with_alpha(SCRAP_COLOR, 0.7))
 		case .Tree:
 			fill_poly(r, c, rad, 7, f.pos.y, with_alpha(TREE_COLOR, 0.9))
 		}

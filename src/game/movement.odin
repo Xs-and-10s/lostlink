@@ -16,9 +16,10 @@ movement_tick :: proc(s: ^State, dt: f32) {
 		if !u.alive || is_building(u.kind) do continue
 		st := stats(&s.tuning, u.kind)
 		if !u.feral && u.order == .Attack {
-			// Chase the target; if it's gone, stop.
+			// Chase the target to within range, then hold there and shoot
+			// (so the player can kite); if it's gone, stop.
 			if tu := unit(s, u.target); tu != nil {
-				u.goal = tu.pos
+				u.goal = in_range(s, &u, st, tu.pos) ? u.pos : tu.pos
 			} else {
 				u.order = .None
 				u.target = NO_UNIT
@@ -26,6 +27,8 @@ movement_tick :: proc(s: ^State, dt: f32) {
 			}
 		}
 		goal := u.feral ? u.feral_goal : u.goal
+		// A feral gun drone fights from range too.
+		if u.feral && u.feral_choice == .Fight && in_range(s, &u, st, u.feral_goal) do goal = u.pos
 		v: [2]f32
 		to := goal - u.pos
 		d := linalg.length(to)
@@ -43,9 +46,25 @@ movement_tick :: proc(s: ^State, dt: f32) {
 				v += off / od * SEP_STRENGTH * (1 - od / SEPARATION)
 			}
 		}
+		// Drones fly around buildings, never over them (a diving Bumbler
+		// excepted: it's aiming for one).
+		if u.order != .Kamikaze {
+			for &b in s.units {
+				if !b.alive || !is_building(b.kind) do continue
+				off := u.pos - b.pos
+				od := linalg.length(off)
+				keep := stats(&s.tuning, b.kind).size + st.size
+				if od < keep && od > 1e-4 do v += off / od * (keep - od) / dt * 0.5
+			}
+		}
 		u.vel = v
 		u.pos += v * dt
 		u.pos.x = clamp(u.pos.x, 0, s.map_size.x)
 		u.pos.y = clamp(u.pos.y, 0, s.map_size.y)
 	}
+}
+
+// Within weapon range (with the chase margin) of `p`, for drones with a gun.
+in_range :: proc(s: ^State, u: ^Unit, st: ^Kind_Stats, p: [2]f32) -> bool {
+	return st.damage > 0 && linalg.distance(u.pos, p) <= st.weapon_range * s.tuning.combat.chase_ratio
 }

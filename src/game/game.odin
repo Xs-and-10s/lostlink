@@ -66,6 +66,8 @@ State :: struct {
 	placing:    bool,    // 3-finger hold on open ground: a building ghost follows
 	place_kind: Kind,
 	place_at:   [2]f32,  // points
+	dial_shown: Unit_Id, // a building whose dial the picker strip shows...
+	dial_until: f64,     // ...until this frame_time
 	notice:     cstring, // a short message (can't place: no alloy...)
 	notice_at:  f64,
 
@@ -96,6 +98,7 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 	gestures.init(&s.recognizer, s.tuning.gestures)
 	s.hq = {.Player = NO_UNIT, .Enemy = NO_UNIT}
 	s.info_unit = NO_UNIT
+	s.dial_shown = NO_UNIT
 	s.place_kind = .Tower
 	s.mode = mode_from_scenario(settings.scenario)
 	switch s.mode {

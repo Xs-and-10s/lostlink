@@ -6,6 +6,7 @@ combat, kamikaze, both win conditions, and a whole AI-vs-AI match.
 */
 package slice_test
 
+import "core:math/linalg"
 import "core:testing"
 
 import game "../../src/game"
@@ -337,18 +338,52 @@ tutorial_lessons_advance :: proc(t: ^testing.T) {
 tutorial_enemies_stay :: proc(t: ^testing.T) {
 	s := tutorial()
 	for s.tut.step < 15 do game.press(s, .Skip)
+	start: [2][2]f32
+	for id, i in s.tut.patrol do start[i] = s.units[id].pos
 	run(s, 10)
-	for id in s.tut.patrol {
+	for id, i in s.tut.patrol {
 		u := game.unit(s, id)
 		if u == nil do continue
-		testing.expectf(t, u.pos.x < 45, "patrol drone wandered to %v", u.pos)
+		testing.expectf(t, linalg.distance(u.pos, start[i]) < 3, "patrol drone wandered from %v to %v", start[i], u.pos)
 	}
+	// Lost every Bumbler in the fight: lesson 9 gives you 3 again.
+	for &u in s.units do if u.alive && u.team == .Player && u.kind == .Bumbler do u.alive = false
 	game.press(s, .Skip)
+	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 3)
 	game.press(s, .Skip)
 	r := game.unit(s, s.tut.target)
 	testing.expect(t, r != nil, "the Relay target exists")
+	rs := r.pos
 	run(s, 10)
-	if r = game.unit(s, s.tut.target); r != nil do testing.expectf(t, r.pos.x < 45, "the Relay flew off to %v", r.pos)
+	if r = game.unit(s, s.tut.target); r != nil do testing.expectf(t, linalg.distance(r.pos, rs) < 3, "the Relay flew off to %v", r.pos)
+}
+
+// Wasps stop at range to shoot, and no drone flies over a building.
+@(test)
+wasps_stand_off_and_drones_go_around_buildings :: proc(t: ^testing.T) {
+	s := empty()
+	w := game.spawn(s, .Wasp, .Player, {24, 50})
+	foe := game.spawn(s, .Tower, .Enemy, {38, 50}) // stays put
+	s.units[foe].hp = 1e6
+	s.units[w].hp = 1e6
+	game.mesh_tick(s)
+	s.units[w].order = .Attack
+	s.units[w].target = foe
+	run(s, 8)
+	d := linalg.distance(s.units[w].pos, s.units[foe].pos)
+	testing.expectf(t, d > 3 && d <= s.tuning.wasp.weapon_range, "wasp at %v u from its target", d)
+
+	// Through the HQ and out the other side: it goes around.
+	b := game.spawn(s, .Bumbler, .Player, {10, 50})
+	game.mesh_tick(s)
+	s.units[b].order = .Move
+	s.units[b].goal = {30, 50}
+	closest: f32 = 1e9
+	for _ in 0 ..< 300 {
+		run(s, 1.0 / 30)
+		closest = min(closest, linalg.distance(s.units[b].pos, s.units[s.hq[.Player]].pos))
+	}
+	testing.expectf(t, closest >= s.tuning.hq.size, "came within %v u of the HQ's middle", closest)
 }
 
 // The last lesson can be won: two Towers east, then hold their HQ's ring.
