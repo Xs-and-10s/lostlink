@@ -18,6 +18,8 @@ Small calls made while building the slice, all easy to change:
 - **Win:** hack (your linked drones hold the 8 u zone round the enemy HQ, uncontested, for 30 s; progress decays at half speed) → the enemy army defects; or destroy the HQ → the enemy army goes feral and you win.
 - **AI:** one utility AI, usable by either team, re-planning every 2 s: keeps Bumblers harvesting reachable scrap, builds Scrapyards by scrap and Towers toward scrap it can't reach, then picks Expand / Attack / Defend / Hunt mesh / Kamikaze. It pushes only while its signal holds, with Relays leading the army. It sees the whole map (no fog yet).
 - **Energy, wood, strike charges and fusion are not in the slice.**
+- **Bumblers are always armed (Mark, 2026-12-08, `combat.always_armed`):** like a bee, a Bumbler is born with one sting and still works; the loop gesture spends it. Set false to bring back arming (cost and wait). Balance flag: with it on, AI-vs-AI matches ran ~16 min (13 before).
+- **Temporary sound (Mark, 2026-12-08):** a few tones synthesized in code (shots, deaths, stings, placed, built, produced, feral, lesson, win/lose) until the audio pass. `playtest.json5`: `sound`, `sound_volume`.
 - **Menu and tutorial (Mark, 2026-12-08):** the game opens on a menu (TUTORIAL / MATCH VS AI). The tutorial is ten lessons (camera, select and move, lasso, the Mesh and feral drones, income via a Scrapyard, reach via Towers, production, fighting, Bumbler bombs, hacking to win) on a small map with no enemy AI; each lesson tops up alloy so it can't stall, and SKIP is always there. An animated ghost hand per gesture is planned next.
 
 **Balance flags (not tuned, for playtests):**

@@ -477,7 +477,7 @@ placement :: proc(s: ^State, e: gestures.Event, on_building: Unit_Id) {
 		for &u, i in s.units do if u.alive && u.selected && u.kind == .Bumbler && !u.feral do append(&builders, Unit_Id(i))
 		_, err := place_building(s, .Player, s.place_kind, pts_to_world(s, e.pos), builders[:])
 		switch err {
-		case .None:
+		case .None:           sound(s, .Placed)
 		case .No_Alloy:       notify(s, "not enough alloy")
 		case .No_Signal:      notify(s, "outside your mesh")
 		case .Blocked:        notify(s, "blocked")

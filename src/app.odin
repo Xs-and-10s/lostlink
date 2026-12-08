@@ -37,6 +37,7 @@ App :: struct {
 	paused:     bool,
 	game:       game.State,
 	fake:       Fake_Touch, // desktop: multi-touch from the mouse
+	audio:      Audio,      // temporary synthesized sound effects
 }
 
 app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.AppResult {
@@ -93,6 +94,7 @@ app_init :: proc "c" (appstate: ^rawptr, argc: c.int, argv: [^]cstring) -> sdl.A
 	game.init(&app.game, game.load_settings(), game.load_tuning())
 	update_scale(app)
 	platform_init(app.window)
+	audio_init(&app.audio, app.game.settings)
 
 	app.last_ticks = sdl.GetTicksNS()
 	log.info("Lost Link started")
@@ -112,6 +114,7 @@ app_iterate :: proc "c" (appstate: rawptr) -> sdl.AppResult {
 
 	game.update(&app.game, dt, f64(now) / 1e9)
 	haptics_pump(&app.game)
+	audio_pump(&app.audio, &app.game)
 	game.draw(&app.game, app.renderer)
 	free_all(context.temp_allocator)
 	return .CONTINUE
@@ -191,6 +194,7 @@ app_quit :: proc "c" (appstate: rawptr, result: sdl.AppResult) {
 	if app == nil do return
 	context = app.ctx
 
+	audio_quit(&app.audio)
 	if app.renderer != nil do sdl.DestroyRenderer(app.renderer)
 	if app.window != nil do sdl.DestroyWindow(app.window)
 	log.infof("Lost Link quit: %v", result)

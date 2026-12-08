@@ -18,6 +18,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/app.odin`             | SDL3 main callbacks: init, iterate, event, quit. Lifecycle and input.     |
 | `src/entry.odin`           | Entry points: Odin `main` on desktop, exported `lostlink_main` on iOS.    |
 | `src/platform.odin`        | Platform hooks: haptics and system-gesture opt-outs (iOS via `ios/platform.m`). |
+| `src/audio.odin`           | Temporary sound effects, synthesized at start-up (no asset files).        |
 | `src/desktop_touch.odin`   | Desktop only: fake 1–4 fingers, pinch and rotate from the mouse.          |
 | `src/gestures/`            | The gesture recognizer: touches in, named gestures out. No SDL.           |
 | `src/game/game.odin`       | The central game state and the fixed-tick clock.                          |
@@ -34,6 +35,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/effects.odin`    | Short-lived visual effects (tracers, blasts).                             |
 | `src/game/menu.odin`       | Main menu (TUTORIAL / MATCH) over an AI-vs-AI backdrop; modes.            |
 | `src/game/tutorial.odin`   | The ten-lesson tutorial: its map, steps, markers, SKIP.                   |
+| `src/game/sound.odin`      | Sound cues the game raises; `src/audio.odin` plays them.                  |
 | `src/game/match.odin`      | The vertical-slice map and starting forces.                               |
 | `src/game/feral.odin`      | Feral instincts: hold, fight, or fly back into signal.                    |
 | `src/game/movement.odin`   | Steering toward goals, separation.                                        |

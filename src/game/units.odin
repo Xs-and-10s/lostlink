@@ -162,6 +162,7 @@ kill :: proc(s: ^State, id: Unit_Id) {
 		add_feature(s, .Scrap, u.pos, scrap)
 	}
 	add_effect(s, .Explosion, u.pos, st.size * 2)
+	sound(s, .Death)
 	u.alive = false
 	u.selected = false
 }

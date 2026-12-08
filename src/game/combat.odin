@@ -70,6 +70,7 @@ combat_tick :: proc(s: ^State, dt: f32) {
 		u.shot_at = target
 		u.shot_age = 0
 		damage(s, target, st.damage)
+		sound(s, .Shot)
 	}
 }
 
@@ -134,6 +135,7 @@ detonate :: proc(s: ^State, id: Unit_Id) {
 	u.carry = 0
 	kill(s, id)
 	add_effect(s, .Blast, pos, c.blast_radius)
+	sound(s, .Blast)
 	for &t, j in s.units {
 		if !t.alive do continue
 		d := linalg.distance(t.pos, pos) - stats(&s.tuning, t.kind).size

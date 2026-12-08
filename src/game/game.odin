@@ -82,6 +82,7 @@ State :: struct {
 	log_next:    int,
 
 	haptics: [dynamic]Haptic,
+	sounds:  bit_set[Sfx], // sound.odin
 }
 
 System :: enum {

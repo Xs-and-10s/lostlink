@@ -427,3 +427,21 @@ tutorial_hack_is_reachable :: proc(t: ^testing.T) {
 	run(s, 50)
 	testing.expectf(t, game.tutorial_done(s), "hack lesson: at %v, hack %v", step_of(s), s.hack[.Player])
 }
+
+// Sound cues: named by the game, silent behind the menu.
+@(test)
+sound_cues_fire :: proc(t: ^testing.T) {
+	s := empty()
+	s.alloy[.Player] = 500
+	_, err := game.place_building(s, .Player, .Tower, {28, 50}, {game.spawn(s, .Bumbler, .Player, {26, 50})})
+	testing.expect_value(t, err, game.Place_Error.None)
+	heard: bit_set[game.Sfx]
+	for _ in 0 ..< 30 * 20 {
+		run(s, 1.0 / 30)
+		heard += game.take_sounds(s)
+	}
+	testing.expectf(t, heard >= {.Built}, "heard %v", heard)
+	s.mode = .Menu
+	game.sound(s, .Shot)
+	testing.expect_value(t, game.take_sounds(s), bit_set[game.Sfx]{})
+}

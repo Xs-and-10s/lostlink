@@ -64,6 +64,7 @@ mesh_tick :: proc(s: ^State) {
 		u.feral = u.signal < t.mesh.feral_threshold
 		if u.feral && !was {
 			// Lost link, lost orders: it comes back idle.
+			if u.team == .Player do sound(s, .Feral)
 			u.selected = false
 			u.feral_timer = 0 // decide right away
 			u.order = .None

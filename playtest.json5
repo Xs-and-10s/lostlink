@@ -16,4 +16,8 @@
   // haptic_strength scales them from 0 (none) to 2; 1 is the tuned amount.
   haptics: true,
   haptic_strength: 1,
+
+  // Temporary sound effects (tones made in code, until the real audio).
+  sound: true,
+  sound_volume: 0.6,
 }

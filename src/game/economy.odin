@@ -182,7 +182,9 @@ build_step :: proc(s: ^State, id: Unit_Id, dt: f32) {
 	if linalg.distance(u.pos, site.pos) <= st.size + s.tuning.economy.build_reach {
 		u.goal = u.pos
 		step := dt / max(st.build_time, 0.1)
+		was := site.built
 		site.built = min(site.built + step, 1)
+		if was < 1 && site.built >= 1 && site.team == .Player do sound(s, .Built)
 		site.hp = min(site.hp + st.hp * step, st.hp)
 	}
 }
@@ -248,6 +250,7 @@ production_step :: proc(s: ^State, id: Unit_Id, dt: f32) {
 	b.prod_timer = 0
 	for i in 1 ..< b.queue_n do b.queue[i - 1] = b.queue[i]
 	b.queue_n -= 1
+	if b.team == .Player do sound(s, .Produced)
 	d := &s.units[n]
 	d.order = .Move
 	d.goal = b.rally

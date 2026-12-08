@@ -71,4 +71,5 @@ end_match :: proc(s: ^State, winner: Team, how: Outcome) {
 	s.outcome = how
 	s.winner = winner
 	s.end_time = s.frame_time
+	sound(s, winner == .Player ? .Victory : .Defeat)
 }

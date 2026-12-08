@@ -194,6 +194,7 @@ tutorial_next :: proc(s: ^State) {
 	s.tut.step += 1
 	tutorial_enter(s)
 	haptic(s, 0.6, 0.5)
+	sound(s, .Lesson)
 }
 
 // Once a frame in the tutorial: watch for feral drones, advance steps.
