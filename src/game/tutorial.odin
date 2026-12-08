@@ -39,6 +39,7 @@ Tutorial_Step :: struct {
 	enter:  proc(s: ^State),
 	done:   proc(s: ^State) -> bool,
 	marker: proc(s: ^State) -> ([2]f32, bool), // world position to pulse at
+	skip:   proc(s: ^State) -> bool, // leave this step out
 }
 
 // The tutorial map: 120x70, your HQ west, a home ruin, a far ruin out of
@@ -71,64 +72,64 @@ setup_tutorial :: proc(s: ^State) {
 TUTORIAL_STEPS := [?]Tutorial_Step{
 	// 1 Camera
 	{"1/10 CAMERA", {"Drag with TWO fingers to move the camera.", ""},
-		nil, proc(s: ^State) -> bool { return s.tut.panned >= 150 }, nil},
+		nil, proc(s: ^State) -> bool { return s.tut.panned >= 150 }, nil, nil},
 	{"1/10 CAMERA", {"Pinch or spread two fingers to zoom.", ""},
-		nil, proc(s: ^State) -> bool { return s.tut.zoomed >= 0.4 }, nil},
+		nil, proc(s: ^State) -> bool { return s.tut.zoomed >= 0.4 }, nil, nil},
 	// 2 Select and move
 	{"2/10 SELECT AND MOVE", {"Tap your Wasp (the gun drone) to select it.", ""},
 		nil, proc(s: ^State) -> bool { return any_own(s, .Wasp, proc(u: ^Unit) -> bool { return u.selected }) },
-		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Wasp) }},
+		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Wasp) }, nil},
 	{"2/10 SELECT AND MOVE", {"Now tap open ground to fly it there.", ""},
 		proc(s: ^State) { if p, ok := own_pos(s, .Wasp); ok do s.tut.wasp_start = p },
 		proc(s: ^State) -> bool {
 			p, ok := own_pos(s, .Wasp)
 			return ok && linalg.distance(p, s.tut.wasp_start) >= 6
-		}, nil},
+		}, nil, nil},
 	// 3 Lasso
 	{"3/10 LASSO", {"Draw a loop CLOCKWISE around your Bumblers", "with one finger to select them all."},
 		nil, proc(s: ^State) -> bool { return s.tut.lassos > 0 && selected_bumblers(s) >= 2 },
-		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Bumbler) }},
+		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Bumbler) }, nil},
 	// 4 The Mesh
 	{"4/10 THE MESH", {"Hold FOUR fingers to see your mesh:", "every drone's signal strength."},
-		nil, proc(s: ^State) -> bool { return s.tut.mesh_viewed && !s.mesh_view }, nil},
+		nil, proc(s: ^State) -> bool { return s.tut.mesh_viewed && !s.mesh_view }, nil, nil},
 	{"4/10 THE MESH", {"Fly your Wasp east, past the marker.", "Below 30% signal a drone goes FERAL."},
 		proc(s: ^State) { s.tut.feral_seen = false },
 		proc(s: ^State) -> bool { return s.tut.feral_seen },
-		proc(s: ^State) -> ([2]f32, bool) { return TUT_PAST_EDGE, true }},
+		proc(s: ^State) -> ([2]f32, bool) { return TUT_PAST_EDGE, true }, nil},
 	{"4/10 THE MESH", {"Feral drones ignore you and act on instinct.", "Watch it find its own way back into signal."},
-		nil, proc(s: ^State) -> bool { return !any_own_feral(s) }, nil},
+		nil, proc(s: ^State) -> bool { return !any_own_feral(s) }, nil, nil},
 	// 5 Income
 	{"5/10 INCOME", {"Hold THREE fingers on open ground: a building appears.", "Twist to SCRAPYARD, slide it near the ruin, lift."},
 		nil, proc(s: ^State) -> bool { return count_units(s, .Player, .Scrapyard, built_only = false) > 0 },
-		proc(s: ^State) -> ([2]f32, bool) { return TUT_HOME_RUIN, true }},
+		proc(s: ^State) -> ([2]f32, bool) { return TUT_HOME_RUIN, true }, nil},
 	{"5/10 INCOME", {"Your Bumblers build it. Scrap becomes alloy", "only at a Scrapyard."},
 		nil, proc(s: ^State) -> bool { return count_units(s, .Player, .Scrapyard) > 0 },
-		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Scrapyard) }},
+		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Scrapyard) }, nil},
 	{"5/10 INCOME", {"Select your Bumblers, then tap the ruin to harvest.", "Earn 50 alloy."},
 		proc(s: ^State) { s.tut.alloy_mark = s.alloy[.Player] },
 		proc(s: ^State) -> bool { return s.alloy[.Player] >= s.tut.alloy_mark + 50 },
-		proc(s: ^State) -> ([2]f32, bool) { return TUT_HOME_RUIN, true }},
+		proc(s: ^State) -> ([2]f32, bool) { return TUT_HOME_RUIN, true }, nil},
 	// 6 Reach
 	{"6/10 REACH", {"That ruin is out of your mesh. Place a TOWER", "toward it (three-finger hold): towers carry signal."},
 		proc(s: ^State) { s.alloy[.Player] = max(s.alloy[.Player], 150) },
 		proc(s: ^State) -> bool { return count_units(s, .Player, .Tower) > 0 },
-		proc(s: ^State) -> ([2]f32, bool) { return TUT_FAR_RUIN, true }},
+		proc(s: ^State) -> ([2]f32, bool) { return TUT_FAR_RUIN, true }, nil},
 	{"6/10 REACH", {"Now send Bumblers to harvest the far ruin.", ""},
 		nil, proc(s: ^State) -> bool { return any_own(s, .Bumbler, proc(u: ^Unit) -> bool {
 			return u.order == .Harvest && u.carry > 0 && linalg.distance(u.pos, TUT_FAR_RUIN) < 5
 		}) },
-		proc(s: ^State) -> ([2]f32, bool) { return TUT_FAR_RUIN, true }},
+		proc(s: ^State) -> ([2]f32, bool) { return TUT_FAR_RUIN, true }, nil},
 	// 7 Production
 	{"7/10 PRODUCTION", {"Build a FACTORY: three-finger hold, twist to Factory.", "(We topped up your alloy.)"},
 		proc(s: ^State) { s.alloy[.Player] = max(s.alloy[.Player], 400) },
-		proc(s: ^State) -> bool { return count_units(s, .Player, .Factory) > 0 }, nil},
+		proc(s: ^State) -> bool { return count_units(s, .Player, .Factory) > 0 }, nil, nil},
 	{"7/10 PRODUCTION", {"THREE-finger twist on the Factory turns its dial to Wasp.", "THREE-finger tap on it queues one."},
 		proc(s: ^State) {
 			s.tut.wasp_mark = count_units(s, .Player, .Wasp)
 			s.alloy[.Player] = max(s.alloy[.Player], 150)
 		},
 		proc(s: ^State) -> bool { return count_units(s, .Player, .Wasp) > s.tut.wasp_mark },
-		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Factory) }},
+		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Factory) }, nil},
 	// 8 Fight
 	{"8/10 FIGHT", {"Feral enemy Wasps (follow the marker)! Select your Wasps,", "tap an enemy to attack, or SWIPE from them to attack-move."},
 		proc(s: ^State) {
@@ -142,7 +143,7 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 		proc(s: ^State) -> ([2]f32, bool) {
 			for id in s.tut.patrol do if u := unit(s, id); u != nil do return u.pos, true
 			return {}, false
-		}},
+		}, nil},
 	// 9 Bumbler bombs
 	{"9/10 BUMBLER BOMBS", {"Hold ONE finger on a Bumbler, then without lifting", "loop around your Bumblers to ARM them (10 alloy each)."},
 		proc(s: ^State) {
@@ -150,8 +151,9 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 			top_up_bumblers(s)
 		},
 		proc(s: ^State) -> bool { return any_own(s, .Bumbler, proc(u: ^Unit) -> bool { return u.armed || u.arming }) },
-		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Bumbler) }},
-	{"9/10 BUMBLER BOMBS", {"Select armed Bumblers, then loop CLOCKWISE around", "the lost enemy Relay: they dive and blow up."},
+		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Bumbler) },
+		proc(s: ^State) -> bool { return s.tuning.combat.always_armed }},
+	{"9/10 BUMBLER BOMBS", {"Bumblers have one sting. Select them, loop CLOCKWISE", "around the lost enemy Relay: they dive and blow up."},
 		proc(s: ^State) {
 			top_up_bumblers(s)
 			s.tut.target = spawn(s, .Relay, .Enemy, anchor(s) + {10, -4})
@@ -160,7 +162,7 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 		proc(s: ^State) -> ([2]f32, bool) {
 			if u := unit(s, s.tut.target); u != nil do return u.pos, true
 			return {}, false
-		}},
+		}, nil},
 	// 10 Win
 	{"10/10 WIN", {"HACK their HQ: build Towers toward it, then hold its", "ring with linked drones for 30 s. Their army defects."},
 		proc(s: ^State) {
@@ -171,7 +173,7 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 			spawn(s, .HQ, .Enemy, TUT_ENEMY_HQ)
 		},
 		proc(s: ^State) -> bool { return s.outcome != .Playing && s.winner == .Player },
-		proc(s: ^State) -> ([2]f32, bool) { return TUT_ENEMY_HQ, true }},
+		proc(s: ^State) -> ([2]f32, bool) { return TUT_ENEMY_HQ, true }, nil},
 }
 
 tutorial_done :: proc(s: ^State) -> bool {
@@ -180,6 +182,9 @@ tutorial_done :: proc(s: ^State) -> bool {
 
 tutorial_enter :: proc(s: ^State) {
 	s.tut.step_time = s.frame_time
+	for !tutorial_done(s) && TUTORIAL_STEPS[s.tut.step].skip != nil && TUTORIAL_STEPS[s.tut.step].skip(s) {
+		s.tut.step += 1
+	}
 	if tutorial_done(s) do return
 	if f := TUTORIAL_STEPS[s.tut.step].enter; f != nil do f(s)
 }

@@ -39,7 +39,8 @@ draw_hud :: proc(r: ^sdl.Renderer, s: ^State) {
 			lines[n] = u.stance == .Hold_Fire ? "hold fire" : "fire at will"; n += 1
 		}
 		if u.kind == .Bumbler {
-			lines[n] = u.armed ? "ARMED" : u.arming ? "arming..." : fmt.ctprintf("carrying %d", int(u.carry)); n += 1
+			armed := u.armed && !s.tuning.combat.always_armed
+			lines[n] = armed ? "ARMED" : u.arming ? "arming..." : fmt.ctprintf("carrying %d", int(u.carry)); n += 1
 		}
 		lh := pt(s, 15)
 		panel := sdl.FRect{x - pt(s, 6), y - pt(s, 6), pt(s, 170), lh * f32(n) + pt(s, 8)}

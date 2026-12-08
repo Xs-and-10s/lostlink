@@ -76,6 +76,9 @@
   },
 
   combat: {
+    // Bumblers are bees: born armed, one sting, and using it kills them
+    // (Mark, 2026-12-08: try it). false = arm them first (cost and wait below).
+    always_armed: true,
     arm_cost: 10,        // alloy to arm one Bumbler
     arm_time: 3,         // s from arming to ready; visible to the enemy
     blast_radius: 2.5,   // u

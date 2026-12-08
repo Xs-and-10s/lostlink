@@ -189,7 +189,7 @@ harvest_command :: proc(s: ^State, pile: Feature_Id, p: [2]f32) {
 	n, harvesters := 0, 0
 	for &u, i in s.units {
 		if !u.alive || !u.selected || u.feral do continue
-		if u.kind == .Bumbler && !u.armed {
+		if can_work(s, &u) {
 			order_harvest(s, Unit_Id(i), pile)
 			harvesters += 1
 		} else {
@@ -203,7 +203,7 @@ harvest_command :: proc(s: ^State, pile: Feature_Id, p: [2]f32) {
 	switch {
 	case n == 0:
 	case harvesters == 0:
-		notify(s, "only unarmed Bumblers harvest")
+		notify(s, "only Bumblers harvest")
 	case signal_at(s, .Player, f.pos) < s.tuning.mesh.feral_threshold:
 		notify(s, "that ruin is outside your mesh: they'll go feral")
 	case nearest_own(s, .Player, .Scrapyard, f.pos) == NO_UNIT:
@@ -509,7 +509,7 @@ arm_inside :: proc(s: ^State, path: []gestures.Vec2) {
 			if arm(s, Unit_Id(i)) do n += 1
 		}
 	}
-	if n == 0 do notify(s, "nothing to arm (or no alloy)")
+	if n == 0 do notify(s, s.tuning.combat.always_armed ? "Bumblers are always armed" : "nothing to arm (or no alloy)")
 }
 
 over_own_building :: proc(s: ^State, at: [2]f32, kind: Kind) -> bool {

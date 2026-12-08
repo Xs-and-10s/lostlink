@@ -157,7 +157,7 @@ nearest_free_bumbler :: proc(s: ^State, team: Team, p: [2]f32) -> Unit_Id {
 	best := NO_UNIT
 	best_d: f32 = 1e9
 	for &u, i in s.units {
-		if !u.alive || u.team != team || u.kind != .Bumbler || u.feral || u.armed || u.arming do continue
+		if !u.alive || u.team != team || !can_work(s, &u) || u.feral do continue
 		d := linalg.distance(u.pos, p)
 		if u.order == .Build do d += 1000 // busy: only if nothing else
 		if d < best_d {

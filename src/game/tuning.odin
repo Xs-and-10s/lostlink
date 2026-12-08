@@ -68,7 +68,8 @@ Economy_Tuning :: struct {
 }
 
 Combat_Tuning :: struct {
-	arm_cost:     f32, // alloy per Bumbler
+	always_armed: bool, // Bumblers carry their one sting from birth (no arming step)
+	arm_cost:     f32, // alloy per Bumbler (when not always armed)
 	arm_time:     f32, // s from arming to ready
 	blast_radius: f32, // u
 	blast_reach:  f32, // u: how close a kamikaze must get to go off
@@ -113,7 +114,7 @@ DEFAULT_TUNING :: Tuning {
 	mesh    = {hq_signal = 1.0, feral_threshold = 0.3},
 	feral   = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},
 	economy = {start_alloy = 200, carry = 10, harvest_rate = 5, harvest_reach = 1.0, ruin_scrap = 400, shrapnel = 0.3, build_reach = 2.5, place_signal = 0.3, queue_max = 5},
-	combat  = {arm_cost = 10, arm_time = 3, blast_radius = 2.5, blast_reach = 0.8, chase_ratio = 0.8},
+	combat  = {always_armed = true, arm_cost = 10, arm_time = 3, blast_radius = 2.5, blast_reach = 0.8, chase_ratio = 0.8},
 	hack    = {time = 30, radius = 8, decay = 0.5},
 }
 

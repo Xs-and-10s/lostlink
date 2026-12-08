@@ -142,7 +142,7 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 			pulse := f32(0.5 + 0.5 * math.sin(s.frame_time * 12))
 			ring(r, c, rad * (1.4 + 0.3 * pulse), with_alpha(ARMED_COLOR, 0.5 + 0.5 * pulse))
 		}
-		if u.armed do fill_poly(r, c, rad * 0.5, 8, 0, ARMED_COLOR)
+		if u.armed && !s.tuning.combat.always_armed do fill_poly(r, c, rad * 0.5, 8, 0, ARMED_COLOR)
 	}
 	if hpf := u.hp / st.hp; hpf < 0.999 && u.built >= 1 {
 		w := rad * 2

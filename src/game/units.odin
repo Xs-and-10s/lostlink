@@ -133,6 +133,7 @@ spawn :: proc(s: ^State, kind: Kind, team: Team, pos: [2]f32) -> Unit_Id {
 			rally      = pos + {0, 4},
 			dial       = kind == .HQ ? .Bumbler : .Wasp,
 		}
+		if kind == .Bumbler && s.tuning.combat.always_armed do s.units[i].armed = true
 		if kind == .HQ {
 			s.hq[team] = Unit_Id(i)
 			s.had_hq[team] = true
@@ -170,6 +171,12 @@ damage :: proc(s: ^State, id: Unit_Id, amount: f32) {
 	if u == nil do return
 	u.hp -= amount
 	if u.hp <= 0 do kill(s, id)
+}
+
+// A Bumbler free to harvest and build: not mid-arming, and not set aside
+// as a bomb (always-armed Bumblers work anyway).
+can_work :: proc(s: ^State, u: ^Unit) -> bool {
+	return u.kind == .Bumbler && !u.arming && (!u.armed || s.tuning.combat.always_armed)
 }
 
 is_drone :: proc(k: Kind) -> bool {

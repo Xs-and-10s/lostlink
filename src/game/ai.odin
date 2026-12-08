@@ -109,7 +109,7 @@ ai_think :: proc(s: ^State, team: Team) {
 ai_economy :: proc(s: ^State, team: Team, home: [2]f32) {
 	// Idle Bumblers harvest.
 	for &u, i in s.units {
-		if !u.alive || u.team != team || u.kind != .Bumbler || u.feral || u.order != .None || u.armed || u.arming do continue
+		if !u.alive || u.team != team || !can_work(s, &u) || u.feral || u.order != .None do continue
 		if pile := nearest_reachable_scrap(s, team, u.pos); pile != NO_FEATURE do order_harvest(s, Unit_Id(i), pile)
 	}
 	have := proc(s: ^State, team: Team, k: Kind) -> bool {

@@ -51,6 +51,29 @@ bumblers_turn_ruins_into_alloy :: proc(t: ^testing.T) {
 	testing.expect(t, game.feature(s, ruin) == nil || game.feature(s, ruin).amount < 40, "the ruin runs down")
 }
 
+// Always armed (the default): born armed, still harvest and build, dive
+// with no arming step.
+@(test)
+always_armed_bumblers_work_and_sting :: proc(t: ^testing.T) {
+	s := empty()
+	yard := game.spawn(s, .Scrapyard, .Player, {26, 50})
+	_ = yard
+	ruin := game.add_feature(s, .Ruin, {32, 50}, 100)
+	b := game.spawn(s, .Bumbler, .Player, {24, 52})
+	testing.expect(t, s.units[b].armed, "born armed")
+	game.mesh_tick(s)
+	game.order_harvest(s, b, ruin)
+	run(s, 20)
+	testing.expectf(t, s.alloy[.Player] > 0, "still harvests: alloy %v", s.alloy[.Player])
+	before := s.alloy[.Player]
+	tower := game.spawn(s, .Tower, .Enemy, {38, 50})
+	s.units[tower].hp = 50
+	game.order_kamikaze(s, b, tower)
+	run(s, 6)
+	testing.expect(t, game.unit(s, b) == nil && game.unit(s, tower) == nil, "one sting, both gone")
+	testing.expect(t, s.alloy[.Player] >= before, "no arming cost")
+}
+
 @(test)
 no_scrapyard_no_income :: proc(t: ^testing.T) {
 	s := empty()
@@ -131,6 +154,7 @@ hold_fire_holds :: proc(t: ^testing.T) {
 @(test)
 armed_bumbler_detonates_on_its_target :: proc(t: ^testing.T) {
 	s := empty()
+	s.tuning.combat.always_armed = false // the arming rules
 	s.alloy[.Player] = 100
 	game.spawn(s, .Tower, .Player, {33, 50})
 	b := game.spawn(s, .Bumbler, .Player, {30, 52})
@@ -270,7 +294,7 @@ tutorial_starts_quiet_and_skips_to_the_end :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.outcome, game.Outcome.Playing)
 	testing.expect_value(t, s.tut.step, 0)
 	n := len(game.TUTORIAL_STEPS)
-	for _ in 0 ..< n - 1 {
+	for s.tut.step < n - 1 {
 		game.press(s, .Skip)
 		run(s, 0.1)
 	}
@@ -348,9 +372,8 @@ tutorial_enemies_stay :: proc(t: ^testing.T) {
 	}
 	// Lost every Bumbler in the fight: lesson 9 gives you 3 again.
 	for &u in s.units do if u.alive && u.team == .Player && u.kind == .Bumbler do u.alive = false
-	game.press(s, .Skip)
+	game.press(s, .Skip) // always armed: straight to the dive (arming is skipped)
 	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 3)
-	game.press(s, .Skip)
 	r := game.unit(s, s.tut.target)
 	testing.expect(t, r != nil, "the Relay target exists")
 	rs := r.pos
