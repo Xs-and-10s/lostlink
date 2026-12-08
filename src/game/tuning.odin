@@ -72,7 +72,7 @@ DEFAULT_TUNING :: Tuning {
 	scrapyard = {hp = 150, link_range = 0, relay_factor = 0.8, size = 1.5},  // range 0: receives, never relays
 	bumbler   = {hp = 40, speed = 3.0, link_range = 6, relay_factor = 0.6, size = 0.5},  // ✎ link range
 	wasp      = {hp = 100, speed = 4.0, link_range = 6, relay_factor = 0.6, size = 0.55}, // ✎ link range
-	relay     = {hp = 50, speed = 4.5, link_range = 12, relay_factor = 0.8, size = 0.6}, // ✎ range; factor pending Mark
+	relay     = {hp = 50, speed = 4.5, link_range = 12, relay_factor = 0.8, size = 0.6}, // ✎ range; x0.8 decided 2026-12-08
 
 	mesh  = {hq_signal = 1.0, feral_threshold = 0.3},
 	feral = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},

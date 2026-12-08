@@ -30,6 +30,7 @@ These override anything below that conflicts with them.
 - **Turrets** are a new building. Their main job is anti-missile, and they can also be turned against drones. Turrets counter Hangar and Launcher strikes.
 - **Hangars launch jet drones** for recon or attack. Jets are **fire-and-forget**: you pick the path or target at launch and can't steer them mid-flight. That fits the mesh rule, since jets are too fast and far-ranging to stay in command range. Carpet bombing becomes a jet sortie, and a recon sortie reveals the map along its path. Turrets can shoot jets down.
 - **Silo = Launcher.** It fires precision missiles.
+- **Relays are strong links (2026-12-08):** a Relay keeps ×0.8 of the signal, like a Tower; plain drones keep ×0.6. Placeholder until playtests.
 - **The old gestures are inspiration only.** The gesture set will be redesigned as a grammar: finger count picks what kind of command it is, and the motion picks which command. Destructive, charge-spending actions must use deliberate gestures, never a plain swipe or hold.
 
 ---
@@ -67,7 +68,7 @@ Opening announcement: *"Establish mesh. Protect it. Take their flag."*
 
 Worked example: 0.6 per plain hop means HQ → drone → drone → drone gives 0.6, 0.36, then 0.216, which is feral. Towers (0.8) and HyperRelays (0.9) are what make long reach possible.
 
-**As built (2026-12-08, `src/game/mesh.odin`).** A node's signal is the best in-range neighbour's signal times the node's *own* relay factor, which is what makes the worked example come out at 0.6, 0.36, 0.216. "In range" means within the sender's link range. Strongest paths are computed exactly every mesh tick (no 3-hop cap). Link ranges for drones aren't in the notes, so these are guesses in `tuning.json5`: Bumbler and Wasp 6 u, Relay 12 u. Buildings relay at ×0.8; the Scrapyard receives but doesn't relay (range 0). The Relay's factor (×0.6 in the notes vs ×0.8 as a strong link) is waiting on Mark.
+**As built (2026-12-08, `src/game/mesh.odin`).** A node's signal is the best in-range neighbour's signal times the node's *own* relay factor, which is what makes the worked example come out at 0.6, 0.36, 0.216. "In range" means within the sender's link range. Strongest paths are computed exactly every mesh tick (no 3-hop cap). Link ranges for drones aren't in the notes, so these are guesses in `tuning.json5`: Bumbler and Wasp 6 u, Relay 12 u. Buildings relay at ×0.8; the Scrapyard receives but doesn't relay (range 0). Relays relay at ×0.8 (decided in §0).
 
 **Balance note:** with the feral scores as written, *hold* (0.3) can never win: a feral drone's signal is under 0.3, so *return* scores at least 0.8 × 0.7 = 0.56. Feral drones always head home unless 2+ enemies are near. That may be what we want; flagging it.
 
