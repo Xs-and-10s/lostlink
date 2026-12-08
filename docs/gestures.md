@@ -77,7 +77,8 @@ Where the three fingers land says *where* production happens.
 
 | Gesture | Command |
 |---|---|
-| ★ `ThreeDigitRotateClock` / `Counter` on a Factory | Turn its dial: Bumbler → Wasp → Relay |
+| ★ `ThreeDigitRotateClock` / `Counter` on a Factory | Turn its dial: Bumbler → Wasp → Relay (one step per twist) |
+| ★ `ThreeDigitHold` on a Factory, then twist | The dial follows the twist live, a step per 40°, shown at the top of the screen; lift to keep it (added after Mark's playtest, same as the building ghost) |
 | ★ `ThreeDigitTap` on a Factory | Queue one of the drone on its dial |
 | ★ `ThreeDigitEncircleCounter` on a Factory | Cancel the last queued drone (refund) |
 | ★ `ThreeDigitSwipe` from a Factory | Set its rally point |

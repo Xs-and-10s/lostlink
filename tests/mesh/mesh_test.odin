@@ -46,7 +46,8 @@ strongest_path_wins :: proc(t: ^testing.T) {
 	game.mesh_tick(s)
 	testing.expect_value(t, s.units[weak].source, s.hq[.Player])
 	testing.expect_value(t, s.units[d].source, tower)
-	testing.expect(t, near(s.units[d].signal, 0.48), "via the tower")
+	// The tower is linked, so it re-broadcasts at its boost (0.9): 0.54.
+	testing.expectf(t, near(s.units[d].signal, 0.9 * 0.6), "via the tower: %v", s.units[d].signal)
 }
 
 @(test)
@@ -110,4 +111,30 @@ orders_are_ignored_while_feral :: proc(t: ^testing.T) {
 	s.units[w].selected = true
 	game.order_move(s, {80, 80}, .Move)
 	testing.expect_value(t, s.units[w].order, game.Order.None)
+}
+
+@(test)
+a_tower_chain_crosses_the_map :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .HQ, .Player, {10, 10})
+	last: game.Unit_Id
+	for i in 0 ..< 6 do last = game.spawn(s, .Tower, .Player, {28 + f32(i) * 13, 10})
+	w := game.spawn(s, .Wasp, .Player, {28 + 5 * 13 + 10, 10})
+	game.mesh_tick(s)
+	testing.expectf(t, near(s.units[last].signal, 0.9 * 0.8), "6th tower %v", s.units[last].signal)
+	testing.expect(t, !s.units[w].feral, "a drone off the 6th tower is linked")
+}
+
+@(test)
+an_unlinked_tower_does_not_boost :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .HQ, .Player, {10, 10})
+	a := game.spawn(s, .Wasp, .Player, {28, 10}) // 0.6
+	b := game.spawn(s, .Wasp, .Player, {33, 10}) // 0.36
+	tw := game.spawn(s, .Tower, .Player, {38, 10}) // 0.288: under 30%, no boost
+	c := game.spawn(s, .Wasp, .Player, {50, 10})
+	game.mesh_tick(s)
+	_, _ = a, b
+	testing.expect(t, s.units[tw].signal < 0.3, "tower weakly linked")
+	testing.expect(t, s.units[c].feral, "so it can't rescue what's behind it")
 }

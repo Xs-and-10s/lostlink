@@ -49,6 +49,7 @@ main :: proc() {
 	s := new(game.State)
 	settings := game.DEFAULT_SETTINGS
 	settings.debug_overlay = true
+	if sc := os.get_env("SCENARIO", context.temp_allocator); sc != "" do settings.scenario = sc
 	game.init(s, settings)
 
 	// Points are pixels / 3 on this fake phone.

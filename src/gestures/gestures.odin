@@ -78,6 +78,7 @@ Event :: struct {
 	turning:     f32,  // radians the centroid path turned (encircles); positive is clockwise
 	duration:    f64,  // seconds since the first finger landed
 	deliberate:  bool, // an encircle: a full loop, the only kind allowed to spend charges
+	after_hold:  bool, // an encircle that started as a hold (hold, then loop without lifting)
 }
 
 Touch_Phase :: enum u8 {
@@ -179,6 +180,7 @@ Recognizer :: struct {
 	path_n:      int,
 
 	motion: Motion, // the continuous motion in progress, if any
+	after_hold: bool,
 	events: [dynamic]Event,
 }
 
@@ -455,9 +457,13 @@ classify :: proc(r: ^Recognizer) {
 
 	switch r.motion {
 	case .None:
-		if r.n >= 2 && abs(scale - 1) >= cfg.pinch_live && dr >= arc && dr >= travel * 0.7 {
+		// Two fingers pinch live (zoom) from a small change. Three or more
+		// pinch only to fuse, so they need a full pinch_min: a three-finger
+		// twist always wobbles the spread a little, and that used to win.
+		pinch_at := r.n >= 3 ? cfg.pinch_min : cfg.pinch_live
+		if r.n >= 2 && abs(scale - 1) >= pinch_at && dr >= arc && dr >= travel * 0.7 {
 			begin(r, scale < 1 ? .Pinch : .Spread)
-		} else if r.n >= 2 && abs(rot) >= math.to_radians(cfg.rotate_min) && abs(scale - 1) <= cfg.rotate_scale_tol && arc >= travel * 0.7 {
+		} else if r.n >= 2 && abs(rot) >= math.to_radians(cfg.rotate_min) && abs(scale - 1) <= (r.n >= 3 ? cfg.pinch_min : cfg.rotate_scale_tol) && arc >= travel * 0.7 {
 			begin(r, rot > 0 ? .Rotate_Clock : .Rotate_Counter)
 		} else if travel >= cfg.swipe_min && travel > dr && travel > arc {
 			begin(r, .Swipe)
@@ -527,7 +533,17 @@ finish :: proc(r: ^Recognizer) {
 			}
 			emit(r, m, .Ended)
 		}
-	case .Rotate_Clock, .Rotate_Counter, .Hold:
+	case .Hold:
+		if loop {
+			// Hold, then loop without lifting: a two-step deliberate gesture.
+			emit(r, .Hold, .Cancelled)
+			r.after_hold = true
+			emit(r, r.turning > 0 ? .Encircle_Clock : .Encircle_Counter, .Ended)
+			r.after_hold = false
+		} else {
+			emit(r, .Hold, .Ended)
+		}
+	case .Rotate_Clock, .Rotate_Counter:
 		emit(r, r.motion, .Ended)
 	case .Tap, .Encircle_Clock, .Encircle_Counter:
 	}
@@ -574,6 +590,7 @@ emit :: proc(r: ^Recognizer, m: Motion, phase: Phase) {
 		turning    = r.turning,
 		duration   = r.now - r.t0,
 		deliberate = m == .Encircle_Clock || m == .Encircle_Counter,
+		after_hold = r.after_hold,
 	}
 	r.last_c = c
 	r.last_scale = s

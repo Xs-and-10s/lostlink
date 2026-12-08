@@ -6,6 +6,32 @@ Source: two Apple Notes, "War Game - Swarm Command" and "War Game - Swarm Comman
 
 Items marked **⚠** are contradictions or gaps. Items marked **✎** differ from what you said in chat. Both need a decision.
 
+## 0.1 Vertical slice as built (2026-12-08)
+
+Small calls made while building the slice, all easy to change:
+
+- **Map:** 160×90 u, player HQ west at (20, 45), enemy mirrored east. Ruins near each base and a rich 800-scrap ruin in the middle; tree clusters are scenery for now (no wood yet).
+- **Start:** HQ, 3 Bumblers, 1 Wasp, 1 Relay, 200 alloy. The HQ builds Bumblers; the Factory builds Bumblers, Wasps and Relays. Queues refund on cancel.
+- **Economy:** Bumblers carry 10 scrap from a ruin or shrapnel pile to a Scrapyard (or HQ), where it becomes alloy 1:1 on delivery. Dead units drop 30% of their cost as shrapnel. Buildings are paid at placement and built by Bumblers, and can only be placed where your mesh is ≥ 30%.
+- **Going feral clears orders**, so a feral worker doesn't keep flying out of signal after it comes home.
+- **Combat:** 10 Hz hitscan, Wasps fire while moving, stance Fire at will / Hold fire. Towers always fire. Arming a Bumbler costs 10 alloy and 3 s and pulses visibly.
+- **Win:** hack (your linked drones hold the 8 u zone round the enemy HQ, uncontested, for 30 s; progress decays at half speed) → the enemy army defects; or destroy the HQ → the enemy army goes feral and you win.
+- **AI:** one utility AI, usable by either team, re-planning every 2 s: keeps Bumblers harvesting reachable scrap, builds Scrapyards by scrap and Towers toward scrap it can't reach, then picks Expand / Attack / Defend / Hunt mesh / Kamikaze. It pushes only while its signal holds, with Relays leading the army. It sees the whole map (no fog yet).
+- **Energy, wood, strike charges and fusion are not in the slice.**
+- **Bumblers are always armed (Mark, 2026-12-08, `combat.always_armed`):** like a bee, a Bumbler is born with one sting and still works; the loop gesture spends it. Set false to bring back arming (cost and wait). Balance flag: with it on, AI-vs-AI matches ran ~16 min (13 before).
+- **Buildings are placed off buildings' signal (2026-12-08, small call after Mark's playtest):** a drone's signal no longer counts for placement, because a Tower placed off a drone went dead when the drone flew away. A building cut off from the mesh flickers amber. Tap an unfinished site with Bumblers selected to send them back to finish it.
+- **Hack speed scales with surplus (Mark, 2026-12-08):** 30 s with one drone in the ring; speed = (your linked drones − theirs) ^ 0.5, capped at 2.5× (4 drones 15 s, 6+ about 12 s). A tie pauses, an empty ring drains. `hack.speedup_exponent`, `hack.max_speedup`.
+- **Temporary sound (Mark, 2026-12-08):** a few tones synthesized in code (shots, deaths, stings, placed, built, produced, feral, lesson, win/lose) until the audio pass. `playtest.json5`: `sound`, `sound_volume`.
+- **Menu and tutorial (Mark, 2026-12-08):** the game opens on a menu (TUTORIAL / MATCH VS AI). The tutorial is ten lessons (camera, select and move, lasso, the Mesh and feral drones, income via a Scrapyard, reach via Towers, production, fighting, Bumbler bombs, hacking to win) on a small map with no enemy AI; each lesson tops up alloy so it can't stall, and SKIP is always there. An animated ghost hand per gesture is planned next.
+
+**Balance flags (not tuned, for playtests):**
+
+- AI-vs-AI matches end in about 13 minutes, longer than the 5–10 minute target.
+- A side with under 50 alloy and no Bumblers can never earn again. Probably wants a free trickle or a cheap HQ Bumbler floor.
+- Feral "hold" never wins a fight; feral drones mostly just die or come home.
+- Two identical AIs don't end in a draw: processing order gives one side a small edge. Fine for a slice, worth knowing.
+- Wasp cost (150) against scrap income makes early armies small; the middle ruin decides most AI games.
+
 ---
 
 ## 0. Decisions since the notes (2026-12-08)
@@ -31,6 +57,7 @@ These override anything below that conflicts with them.
 - **Hangars launch jet drones** for recon or attack. Jets are **fire-and-forget**: you pick the path or target at launch and can't steer them mid-flight. That fits the mesh rule, since jets are too fast and far-ranging to stay in command range. Carpet bombing becomes a jet sortie, and a recon sortie reveals the map along its path. Turrets can shoot jets down.
 - **Silo = Launcher.** It fires precision missiles.
 - **Relays are strong links (2026-12-08):** a Relay keeps ×0.8 of the signal, like a Tower; plain drones keep ×0.6. Placeholder until playtests.
+- **Towers re-broadcast (2026-12-08):** a Tower that is itself linked (≥ 30%) sends the signal on at 90% instead of passing on what it got, so a chain of Towers can cross the map. Drone and Relay hops still fade. Without it, ×0.8 per Tower put the enemy base out of reach on any map worth playing.
 - **The old gestures are inspiration only.** The gesture set will be redesigned as a grammar: finger count picks what kind of command it is, and the motion picks which command. Destructive, charge-spending actions must use deliberate gestures, never a plain swipe or hold.
 
 ---

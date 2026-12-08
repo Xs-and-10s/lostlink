@@ -20,6 +20,8 @@ MAX_TICKS_PER_FRAME :: 8 // after a long stall, drop time rather than spiral
 State :: struct {
 	settings: Settings,
 	tuning:   Tuning,
+	mode:     Mode, // menu, match, tutorial, sandbox (menu.odin)
+	tut:      Tutorial_Progress, // tutorial.odin
 
 	// Clock.
 	tick:        u64, // fixed ticks since the match started
@@ -33,7 +35,24 @@ State :: struct {
 	// The world.
 	map_size: [2]f32, // u
 	units:    [MAX_UNITS]Unit,
+	features: [MAX_FEATURES]Feature,
 	hq:       [Team]Unit_Id,
+	had_hq:   [Team]bool, // the tutorial's enemy gets its HQ late
+
+	// Per team.
+	alloy:    [Team]f32,
+	hack:     [Team]f32, // s of hack progress each team has on the *other* team's HQ
+	ai:       [Team]AI,
+	ai_teams: bit_set[Team], // teams the utility AI plays
+
+	// The match.
+	outcome:  Outcome,
+	winner:   Team,
+	end_time: f64, // frame_time when it ended
+
+	// Effects for drawing only (explosions, tracers). Never read by the sim.
+	effects:  [MAX_EFFECTS]Effect,
+	effect_next: int,
 
 	camera: Camera,
 
@@ -44,6 +63,14 @@ State :: struct {
 	overview:   bool,    // 4-finger pinch: whole map
 	saved_camera: Camera, // where the overview returns to
 	area:       [3]f32,  // 2-finger hold: x, y, radius in points while held (radius 0 = none)
+	placing:    bool,    // 3-finger hold on open ground: a building ghost follows
+	place_kind: Kind,
+	place_at:   [2]f32,  // points
+	dial_base:  Kind,    // the dial when a three-finger hold on it began
+	dial_shown: Unit_Id, // a building whose dial the picker strip shows...
+	dial_until: f64,     // ...until this frame_time
+	notice:     cstring, // a short message (can't place: no alloy...)
+	notice_at:  f64,
 
 	// Screen, in render pixels. draw() fills these in.
 	screen: [2]f32,
@@ -56,6 +83,7 @@ State :: struct {
 	log_next:    int,
 
 	haptics: [dynamic]Haptic,
+	sounds:  bit_set[Sfx], // sound.odin
 }
 
 System :: enum {
@@ -72,7 +100,41 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 	gestures.init(&s.recognizer, s.tuning.gestures)
 	s.hq = {.Player = NO_UNIT, .Enemy = NO_UNIT}
 	s.info_unit = NO_UNIT
-	setup_sandbox(s)
+	s.dial_shown = NO_UNIT
+	s.place_kind = .Tower
+	s.mode = mode_from_scenario(settings.scenario)
+	switch s.mode {
+	case .Sandbox:  setup_sandbox(s)
+	case .Match:    setup_match(s)
+	case .Tutorial: setup_tutorial(s)
+	case .Menu:
+		setup_match(s)
+		s.ai_teams = {.Player, .Enemy} // AI vs AI behind the menu
+	}
+	mesh_tick(s)
+}
+
+// Start `mode` afresh, with the same settings and tuning.
+start :: proc(s: ^State, mode: Mode) {
+	settings, tuning, px, screen, safe := s.settings, s.tuning, s.px_per_pt, s.screen, s.safe
+	gestures.destroy(&s.recognizer)
+	delete(s.haptics)
+	s^ = {}
+	settings.scenario = MODE_SCENARIO[mode]
+	init(s, settings, tuning)
+	s.px_per_pt, s.screen, s.safe = px, screen, safe
+}
+
+MODE_SCENARIO := [Mode]string{
+	.Menu     = "menu",
+	.Match    = "match",
+	.Tutorial = "tutorial",
+	.Sandbox  = "sandbox",
+}
+
+// The same mode again.
+restart :: proc(s: ^State) {
+	start(s, s.mode)
 }
 
 // Called once per frame with the real elapsed time, and the clock touches
@@ -80,6 +142,8 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 update :: proc(s: ^State, dt: f64, now: f64) {
 	s.frame_time += dt
 	input_update(s, now)
+	menu_update(s)
+	tutorial_update(s)
 	if s.paused {
 		s.accumulator = 0
 		return
@@ -108,11 +172,20 @@ sim_tick :: proc(s: ^State) {
 		s.runs[.Mesh] += 1
 		mesh_tick(s)
 	}
+	if every(s.tick, f64(t.sim_hz) / f64(t.combat_hz)) {
+		s.runs[.Combat] += 1
+		cdt := f32(t.combat_hz) > 0 ? 1 / f32(t.combat_hz) : dt
+		combat_tick(s, cdt)
+		victory_tick(s, cdt)
+	}
+	if every(s.tick, t.ai_period * f64(t.sim_hz)) {
+		s.runs[.AI] += 1
+		ai_tick(s)
+	}
 	feral_tick(s, dt)
+	economy_tick(s, dt)
 	s.runs[.Movement] += 1
 	movement_tick(s, dt)
-	if every(s.tick, f64(t.sim_hz) / f64(t.combat_hz)) do s.runs[.Combat] += 1
-	if every(s.tick, t.ai_period * f64(t.sim_hz)) do s.runs[.AI] += 1
 }
 
 // True on the ticks where a system with a period of `period` ticks runs.

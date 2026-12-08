@@ -18,6 +18,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/app.odin`             | SDL3 main callbacks: init, iterate, event, quit. Lifecycle and input.     |
 | `src/entry.odin`           | Entry points: Odin `main` on desktop, exported `lostlink_main` on iOS.    |
 | `src/platform.odin`        | Platform hooks: haptics and system-gesture opt-outs (iOS via `ios/platform.m`). |
+| `src/audio.odin`           | Temporary sound effects, synthesized at start-up (no asset files).        |
 | `src/desktop_touch.odin`   | Desktop only: fake 1–4 fingers, pinch and rotate from the mouse.          |
 | `src/gestures/`            | The gesture recognizer: touches in, named gestures out. No SDL.           |
 | `src/game/game.odin`       | The central game state and the fixed-tick clock.                          |
@@ -27,6 +28,15 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/overlay.odin`    | The touch and gesture debug overlay.                                      |
 | `src/game/units.odin`      | Units: one fixed pool of drones and buildings, plain data.                |
 | `src/game/mesh.odin`       | The Mesh: signal propagation, who goes feral.                             |
+| `src/game/economy.odin`    | Harvesting, delivery, construction, production queues.                   |
+| `src/game/combat.odin`     | Targeting, hitscan fire, Bumbler arming and blasts.                       |
+| `src/game/victory.odin`    | Hack and destroy win conditions; defection.                               |
+| `src/game/ai.odin`         | Utility AI commander (either team).                                       |
+| `src/game/effects.odin`    | Short-lived visual effects (tracers, blasts).                             |
+| `src/game/menu.odin`       | Main menu (TUTORIAL / MATCH) over an AI-vs-AI backdrop; modes.            |
+| `src/game/tutorial.odin`   | The ten-lesson tutorial: its map, steps, markers, SKIP.                   |
+| `src/game/sound.odin`      | Sound cues the game raises; `src/audio.odin` plays them.                  |
+| `src/game/match.odin`      | The vertical-slice map and starting forces.                               |
 | `src/game/feral.odin`      | Feral instincts: hold, fight, or fly back into signal.                    |
 | `src/game/movement.odin`   | Steering toward goals, separation.                                        |
 | `src/game/camera.odin`     | Camera pan and zoom; map units ↔ points ↔ pixels.                         |
@@ -41,6 +51,8 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `tests/gestures/`          | The recognizer, driven by synthetic touch sequences.                      |
 | `tests/mesh/`              | Signal values, feral drones, coming home, cut links.                      |
 | `tests/commands/`          | Gestures to commands end to end, on the sandbox.                          |
+| `tests/slice/`             | Economy, combat, both wins, AI vs AI, the menu, the tutorial.             |
+| `tools/match/`             | Headless AI-vs-AI match with a printed timeline.                          |
 | `tools/shot/`              | Renders a frame headless to BMP (offscreen SDL, software renderer).       |
 | `ios/project.yml`          | XcodeGen spec for the iOS app target.                                     |
 | `ios/main.c`               | Three-line C `main` that calls into the Odin library.                     |
@@ -91,7 +103,14 @@ scripts/run_desktop.sh release    # optimized
 ```
 
 Controls follow [docs/gestures.md](docs/gestures.md) (`src/game/commands.odin`).
-In the Mesh sandbox, fly a drone out of signal to watch it go feral and
+`playtest.json5` picks where to start: `"menu"` (TUTORIAL or MATCH; the
+pause screen and the end banner lead back to it), or straight into
+`"match"`, `"tutorial"` or `"sandbox"`. In a match: tap a ruin with Bumblers selected to
+harvest; on the HQ or a Factory, three-finger rotate turns its dial and
+three-finger tap queues a drone;
+three-finger hold on open ground for a placement ghost (rotate to change
+building); hold then loop round Bumblers to arm them. Tap after the end
+banner for the menu. In the Mesh sandbox, fly a drone out of signal to watch it go feral and
 come home. Four-finger hold shows every node's signal and link range.
 
 Mouse as fingers: drag is one finger. Hold `2`, `3` or `4` while pressing
@@ -106,6 +125,8 @@ odin test tests/sim                                  # no window
 odin test tests/gestures                             # no SDL at all
 odin test tests/mesh
 odin test tests/commands
+odin test tests/slice
+odin run tools/match -o:speed -- 40 120            # AI vs AI: max minutes, report every N s
 HOLD=0.3 odin run tools/shot -debug -- /tmp/f.bmp 2556x1179 1.0 "1000:500,1150:560,1050:680"
 ```
 

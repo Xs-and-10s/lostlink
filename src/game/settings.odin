@@ -19,15 +19,21 @@ import "core:log"
 PLAYTEST_FILE :: #load("../../playtest.json5")
 
 Settings :: struct {
+	scenario:        string, // "menu", or straight into "match", "tutorial" or "sandbox"
 	debug_overlay:   bool,
 	haptics:         bool,
 	haptic_strength: f32, // 0 (none) to 2; 1 is the tuned amount
+	sound:           bool,
+	sound_volume:    f32, // 0 to 1
 }
 
 DEFAULT_SETTINGS :: Settings {
+	scenario        = "match",
 	debug_overlay   = false,
 	haptics         = true,
 	haptic_strength = 1,
+	sound           = true,
+	sound_volume    = 0.6,
 }
 
 load_settings :: proc() -> Settings {
@@ -39,6 +45,7 @@ load_settings :: proc() -> Settings {
 		st = from_file
 	}
 	st.haptic_strength = clamp(st.haptic_strength, 0, 2)
+	st.sound_volume = clamp(st.sound_volume, 0, 1)
 	log.infof("playtest settings: %v", st)
 	return st
 }

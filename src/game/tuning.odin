@@ -33,8 +33,11 @@ Tuning :: struct {
 	wasp:      Kind_Stats,
 	relay:     Kind_Stats,
 
-	mesh:  Mesh_Tuning,
-	feral: Feral_Tuning,
+	mesh:    Mesh_Tuning,
+	feral:   Feral_Tuning,
+	economy: Economy_Tuning,
+	combat:  Combat_Tuning,
+	hack:    Hack_Tuning,
 }
 
 Kind_Stats :: struct {
@@ -43,6 +46,42 @@ Kind_Stats :: struct {
 	link_range:   f32, // u: how far this node's signal reaches the next one
 	relay_factor: f32, // signal kept when the signal passes through this node
 	size:         f32, // u: radius, for drawing and picking
+	cost:         f32, // alloy
+	build_time:   f32, // s
+	damage:       f32, // per shot; 0 = unarmed
+	weapon_range: f32, // u
+	cooldown:     f32, // s between shots
+	blast:        f32, // damage when it explodes (Bumblers when armed and detonated)
+	boost:        f32, // when linked, re-broadcast at this strength (Towers); 0 = no boost
+}
+
+Economy_Tuning :: struct {
+	start_alloy:     f32,
+	carry:           f32, // scrap a Bumbler carries per trip
+	harvest_rate:    f32, // scrap per second while harvesting
+	harvest_reach:   f32, // u from the pile's edge
+	ruin_scrap:      f32, // scrap in a ruin
+	shrapnel:        f32, // fraction of a dead unit's cost left as scrap
+	build_reach:     f32, // u: how close a Bumbler must be to build
+	place_signal:    f32, // a new building must go where the mesh is at least this strong
+	queue_max:       int,
+}
+
+Combat_Tuning :: struct {
+	always_armed: bool, // Bumblers carry their one sting from birth (no arming step)
+	arm_cost:     f32, // alloy per Bumbler (when not always armed)
+	arm_time:     f32, // s from arming to ready
+	blast_radius: f32, // u
+	blast_reach:  f32, // u: how close a kamikaze must get to go off
+	chase_ratio:  f32, // attackers close to this fraction of their range
+}
+
+Hack_Tuning :: struct {
+	time:   f32, // s of holding the zone to hack an HQ, with one drone
+	speedup_exponent: f32, // more drones: speed = surplus ^ this (0.5 = square root)...
+	max_speedup:      f32, // ...up to this many times one drone's speed
+	radius: f32, // u around the HQ
+	decay:  f32, // progress lost per s while nobody holds it, as a fraction of gain
 }
 
 Mesh_Tuning :: struct {
@@ -67,15 +106,18 @@ DEFAULT_TUNING :: Tuning {
 
 	// Design doc §4–5 where it has numbers; ✎ marks guesses it doesn't have.
 	hq        = {hp = 2000, link_range = 20, relay_factor = 1.0, size = 2.2},
-	tower     = {hp = 250, link_range = 14, relay_factor = 0.8, size = 1.2},
-	factory   = {hp = 400, link_range = 8, relay_factor = 0.8, size = 1.8},  // ✎ factor
-	scrapyard = {hp = 150, link_range = 0, relay_factor = 0.8, size = 1.5},  // range 0: receives, never relays
-	bumbler   = {hp = 40, speed = 3.0, link_range = 6, relay_factor = 0.6, size = 0.5},  // ✎ link range
-	wasp      = {hp = 100, speed = 4.0, link_range = 6, relay_factor = 0.6, size = 0.55}, // ✎ link range
-	relay     = {hp = 50, speed = 4.5, link_range = 12, relay_factor = 0.8, size = 0.6}, // ✎ range; x0.8 decided 2026-12-08
+	tower     = {hp = 250, link_range = 14, relay_factor = 0.8, size = 1.2, cost = 100, build_time = 8, damage = 6, weapon_range = 8, cooldown = 1.0, boost = 0.9},
+	factory   = {hp = 400, link_range = 8, relay_factor = 0.8, size = 1.8, cost = 200, build_time = 15},
+	scrapyard = {hp = 150, link_range = 0, relay_factor = 0.8, size = 1.5, cost = 75, build_time = 5},
+	bumbler   = {hp = 40, speed = 3.0, link_range = 6, relay_factor = 0.6, size = 0.5, cost = 50, build_time = 6, blast = 60},
+	wasp      = {hp = 100, speed = 4.0, link_range = 6, relay_factor = 0.6, size = 0.55, cost = 150, build_time = 10, damage = 8, weapon_range = 6, cooldown = 0.5},
+	relay     = {hp = 50, speed = 4.5, link_range = 12, relay_factor = 0.8, size = 0.6, cost = 75, build_time = 7},
 
-	mesh  = {hq_signal = 1.0, feral_threshold = 0.3},
-	feral = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},
+	mesh    = {hq_signal = 1.0, feral_threshold = 0.3},
+	feral   = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},
+	economy = {start_alloy = 200, carry = 10, harvest_rate = 5, harvest_reach = 1.0, ruin_scrap = 400, shrapnel = 0.3, build_reach = 2.5, place_signal = 0.3, queue_max = 5},
+	combat  = {always_armed = true, arm_cost = 10, arm_time = 3, blast_radius = 2.5, blast_reach = 0.8, chase_ratio = 0.8},
+	hack    = {time = 30, speedup_exponent = 0.5, max_speedup = 2.5, radius = 8, decay = 0.5},
 }
 
 load_tuning :: proc() -> Tuning {
