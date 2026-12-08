@@ -518,3 +518,14 @@ matches_start_with_a_scrapyard :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, game.count_units(tutorial(), .Player, .Scrapyard, built_only = false), 0)
 }
+
+// Every tutorial step that asks for a gesture has a ghost hand, and the
+// table lines up with the steps (only the two "watch" steps have none).
+@(test)
+every_gesture_step_has_a_ghost :: proc(t: ^testing.T) {
+	none := 0
+	for g in game.TUTORIAL_GHOSTS do if g.motion == .None do none += 1
+	testing.expect_value(t, none, 2)
+	testing.expect_value(t, game.TUTORIAL_GHOSTS[len(game.TUTORIAL_GHOSTS) - 1].motion, game.Ghost_Motion.Tap)
+	testing.expect_value(t, game.TUTORIAL_GHOSTS[8].motion, game.Ghost_Motion.Hold_Twist) // place a Scrapyard
+}

@@ -35,6 +35,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/effects.odin`    | Short-lived visual effects (tracers, blasts).                             |
 | `src/game/menu.odin`       | Main menu (TUTORIAL / MATCH) over an AI-vs-AI backdrop; modes.            |
 | `src/game/tutorial.odin`   | The ten-lesson tutorial: its map, steps, markers, SKIP.                   |
+| `src/game/ghost.odin`      | The tutorial's ghost hand: each step's gesture acted out on a loop.       |
 | `src/game/sound.odin`      | Sound cues the game raises; `src/audio.odin` plays them.                  |
 | `src/game/match.odin`      | The vertical-slice map and starting forces.                               |
 | `src/game/feral.odin`      | Feral instincts: hold, fight, or fly back into signal.                    |
