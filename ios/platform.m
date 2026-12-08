@@ -14,6 +14,7 @@
 #import <CoreHaptics/CoreHaptics.h>
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #include <stdbool.h>
 
 static CHHapticEngine *engine;
@@ -82,14 +83,29 @@ void ll_haptic(float intensity, float sharpness) {
     [player startAtTime:CHHapticTimeImmediate error:&err];
 }
 
+// UIKit asks a responder for editingInteractionConfiguration through a
+// read-only property: a class opts out by overriding its getter. SDL owns the
+// view controller and view classes, so we add the override to those classes
+// at run time (class_replaceMethod adds it to that class only, leaving
+// UIResponder alone).
+static UIEditingInteractionConfiguration ll_no_editing(id self, SEL _cmd) {
+    return UIEditingInteractionConfigurationNone;
+}
+
+static void opt_out(Class cls) {
+    if (cls == Nil) return;
+    SEL sel = @selector(editingInteractionConfiguration);
+    Method m = class_getInstanceMethod([UIResponder class], sel);
+    if (m == NULL) return;
+    class_replaceMethod(cls, sel, (IMP)ll_no_editing, method_getTypeEncoding(m));
+}
+
 // `window` is SDL's UIWindow (SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER).
 void ll_disable_editing_gestures(void *window) {
     UIWindow *w = (__bridge UIWindow *)window;
     if (w == nil) return;
-    if (@available(iOS 13.0, *)) {
-        UIViewController *vc = w.rootViewController;
-        if (vc != nil) {
-            vc.editingInteractionConfiguration = UIEditingInteractionConfigurationNone;
-        }
-    }
+    UIViewController *vc = w.rootViewController;
+    if (vc == nil) return;
+    opt_out([vc class]);
+    opt_out([vc.view class]);
 }
