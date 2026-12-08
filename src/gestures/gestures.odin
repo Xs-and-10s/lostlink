@@ -78,6 +78,7 @@ Event :: struct {
 	turning:     f32,  // radians the centroid path turned (encircles); positive is clockwise
 	duration:    f64,  // seconds since the first finger landed
 	deliberate:  bool, // an encircle: a full loop, the only kind allowed to spend charges
+	after_hold:  bool, // an encircle that started as a hold (hold, then loop without lifting)
 }
 
 Touch_Phase :: enum u8 {
@@ -179,6 +180,7 @@ Recognizer :: struct {
 	path_n:      int,
 
 	motion: Motion, // the continuous motion in progress, if any
+	after_hold: bool,
 	events: [dynamic]Event,
 }
 
@@ -527,7 +529,17 @@ finish :: proc(r: ^Recognizer) {
 			}
 			emit(r, m, .Ended)
 		}
-	case .Rotate_Clock, .Rotate_Counter, .Hold:
+	case .Hold:
+		if loop {
+			// Hold, then loop without lifting: a two-step deliberate gesture.
+			emit(r, .Hold, .Cancelled)
+			r.after_hold = true
+			emit(r, r.turning > 0 ? .Encircle_Clock : .Encircle_Counter, .Ended)
+			r.after_hold = false
+		} else {
+			emit(r, .Hold, .Ended)
+		}
+	case .Rotate_Clock, .Rotate_Counter:
 		emit(r, r.motion, .Ended)
 	case .Tap, .Encircle_Clock, .Encircle_Counter:
 	}
@@ -574,6 +586,7 @@ emit :: proc(r: ^Recognizer, m: Motion, phase: Phase) {
 		turning    = r.turning,
 		duration   = r.now - r.t0,
 		deliberate = m == .Encircle_Clock || m == .Encircle_Counter,
+		after_hold = r.after_hold,
 	}
 	r.last_c = c
 	r.last_scale = s

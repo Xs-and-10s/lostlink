@@ -19,12 +19,14 @@ import "core:log"
 PLAYTEST_FILE :: #load("../../playtest.json5")
 
 Settings :: struct {
+	scenario:        string, // "match" (the slice) or "sandbox" (the Mesh sandbox)
 	debug_overlay:   bool,
 	haptics:         bool,
 	haptic_strength: f32, // 0 (none) to 2; 1 is the tuned amount
 }
 
 DEFAULT_SETTINGS :: Settings {
+	scenario        = "match",
 	debug_overlay   = false,
 	haptics         = true,
 	haptic_strength = 1,

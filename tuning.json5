@@ -33,16 +33,19 @@
   },
 
   // Units. hp, speed (u/s), link_range (u: how far this node's signal
-  // reaches), relay_factor (signal kept passing through it), size (u).
+  // reaches), relay_factor (signal kept passing through it), size (u),
+  // cost (alloy), build_time (s), damage per shot, weapon_range (u),
+  // cooldown (s between shots), blast (damage when a Bumbler detonates),
+  // boost (a linked Tower re-broadcasts at this strength; 0 = off).
   // A node's signal = the best in-range neighbour's signal x its own
   // relay_factor, so HQ -> drone -> drone -> drone gives 0.6, 0.36, 0.216.
   hq:        { hp: 2000, link_range: 20, relay_factor: 1.0, size: 2.2 },
-  tower:     { hp: 250,  link_range: 14, relay_factor: 0.8, size: 1.2 },
-  factory:   { hp: 400,  link_range: 8,  relay_factor: 0.8, size: 1.8 },
-  scrapyard: { hp: 150,  link_range: 0,  relay_factor: 0.8, size: 1.5 },
-  bumbler:   { hp: 40,  speed: 3.0, link_range: 6,  relay_factor: 0.6, size: 0.5 },
-  wasp:      { hp: 100, speed: 4.0, link_range: 6,  relay_factor: 0.6, size: 0.55 },
-  relay:     { hp: 50,  speed: 4.5, link_range: 12, relay_factor: 0.8, size: 0.6 },
+  tower:     { hp: 250,  link_range: 14, relay_factor: 0.8, size: 1.2, cost: 100, build_time: 8,  damage: 6, weapon_range: 8, cooldown: 1.0, boost: 0.9 },
+  factory:   { hp: 400,  link_range: 8,  relay_factor: 0.8, size: 1.8, cost: 200, build_time: 15 },
+  scrapyard: { hp: 150,  link_range: 0,  relay_factor: 0.8, size: 1.5, cost: 75,  build_time: 5 },
+  bumbler:   { hp: 40,  speed: 3.0, link_range: 6,  relay_factor: 0.6, size: 0.5,  cost: 50,  build_time: 6,  blast: 60 },
+  wasp:      { hp: 100, speed: 4.0, link_range: 6,  relay_factor: 0.6, size: 0.55, cost: 150, build_time: 10, damage: 8, weapon_range: 6, cooldown: 0.5 },
+  relay:     { hp: 50,  speed: 4.5, link_range: 12, relay_factor: 0.8, size: 0.6,  cost: 75,  build_time: 7 },
 
   mesh: {
     hq_signal: 1.0,
@@ -58,5 +61,34 @@
     fight_per_enemy: 0.5,
     return_weight: 0.8,
     enemy_radius: 8,
+  },
+
+  economy: {
+    start_alloy: 200,
+    carry: 10,           // scrap per Bumbler trip
+    harvest_rate: 5,     // scrap/s while harvesting
+    harvest_reach: 1.0,  // u from a pile's edge
+    ruin_scrap: 400,     // scrap in a ruin; ruins run out
+    shrapnel: 0.3,       // a dead unit leaves this fraction of its cost as scrap
+    build_reach: 2.5,    // u: a Bumbler builds from this close
+    place_signal: 0.3,   // buildings go only where your mesh is at least this strong
+    queue_max: 5,
+  },
+
+  combat: {
+    arm_cost: 10,        // alloy to arm one Bumbler
+    arm_time: 3,         // s from arming to ready; visible to the enemy
+    blast_radius: 2.5,   // u
+    blast_reach: 0.8,    // u: a kamikaze goes off this close to its target
+    chase_ratio: 0.8,    // attackers close to this fraction of their range
+  },
+
+  // Hack: hold the enemy HQ's zone with linked drones (and no linked
+  // defenders) for `time` s and their army defects. Progress decays at
+  // `decay` x the gain rate while nobody holds it.
+  hack: {
+    time: 30,
+    radius: 8,
+    decay: 0.5,
   },
 }

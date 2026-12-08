@@ -1,0 +1,74 @@
+/*
+Win conditions (design.md §0):
+
+Hack: keep linked (not feral) drones inside the enemy HQ's zone, with none
+of theirs contesting it, for hack.time s. Their whole army defects to you.
+Contested, progress holds; empty, it decays.
+
+Destroy: kill the enemy HQ. Their mesh's source is gone, so their whole
+army goes feral (mesh.odin does that on its own).
+
+Either one ends the match.
+*/
+package game
+
+import "core:math/linalg"
+
+Outcome :: enum u8 {
+	Playing,
+	Hacked,    // winner hacked the loser's HQ
+	Destroyed, // winner destroyed the loser's HQ
+}
+
+victory_tick :: proc(s: ^State, dt: f32) {
+	if s.outcome != .Playing do return
+	h := &s.tuning.hack
+	for team in Team {
+		foe := enemy_of(team)
+		hq := unit(s, s.hq[foe])
+		if hq == nil do continue
+		mine, theirs := 0, 0
+		for &u in s.units {
+			if !u.alive || !is_drone(u.kind) || u.feral do continue
+			if linalg.distance(u.pos, hq.pos) > h.radius do continue
+			if u.team == team do mine += 1
+			else do theirs += 1
+		}
+		switch {
+		case mine > 0 && theirs == 0: s.hack[team] += dt
+		case mine == 0:               s.hack[team] = max(s.hack[team] - dt * h.decay, 0)
+		}
+		if s.hack[team] >= h.time {
+			defect(s, foe, team)
+			end_match(s, team, .Hacked)
+			return
+		}
+	}
+	for team in Team {
+		if s.hq[team] == NO_UNIT {
+			end_match(s, enemy_of(team), .Destroyed)
+			return
+		}
+	}
+}
+
+// Every unit of `from` switches to `to`, HQ included.
+defect :: proc(s: ^State, from, to: Team) {
+	for &u in s.units {
+		if !u.alive || u.team != from do continue
+		u.team = to
+		u.order = .None
+		u.goal = u.pos
+		u.target = NO_UNIT
+		u.selected = false
+	}
+	s.hq[from] = NO_UNIT
+	// One HQ per team: the captured one stays as a building, the mesh still
+	// starts from the winner's own.
+}
+
+end_match :: proc(s: ^State, winner: Team, how: Outcome) {
+	s.outcome = how
+	s.winner = winner
+	s.end_time = s.frame_time
+}

@@ -323,3 +323,20 @@ a_loose_oval_still_encircles :: proc(t: ^testing.T) {
 	}
 	for n in 1 ..= 3 do expect_gesture(t, play(n, 0.8, oval), {n, .Encircle_Clock})
 }
+
+@(test)
+hold_then_loop_is_an_encircle_after_hold :: proc(t: ^testing.T) {
+	// Still for 0.5 s, then a full loop, without lifting.
+	HL :: struct {}
+	hl :: proc(i, n: int, u: f32, data: rawptr) -> Vec2 {
+		if u < 0.4 do return CENTER
+		v := (u - 0.4) / 0.6
+		a := math.TAU * 1.05 * v - math.PI / 2
+		return CENTER + 70 * Vec2{math.cos(a), math.sin(a)} + {0, 70}
+	}
+	evs := play(1, 1.3, hl)
+	last := evs[len(evs) - 1]
+	testing.expect_value(t, last.gesture, g.Gesture{1, .Encircle_Clock})
+	testing.expect(t, last.after_hold, "flagged as after a hold")
+	delete(evs)
+}

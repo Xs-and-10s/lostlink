@@ -4,9 +4,8 @@ Gestures to commands: the grammar in docs/gestures.md (approved 2026-12-08).
 	1 finger   units          2 fingers  camera and groups
 	3 fingers  production     4 fingers  game-wide
 
-Commands for systems that don't exist yet (production, building placement,
-arming and detonating Bumblers, harvesting) are listed in the switch and
-land with those systems.
+Reserved commands (fuse/split, groups cycling, macros, strikes) are listed
+in the switch and land with those systems.
 */
 package game
 
@@ -26,6 +25,12 @@ command :: proc(s: ^State, e: gestures.Event) {
 
 	// While paused, only unpausing works.
 	if s.paused && g != {4, .Tap} do return
+	// After the match: a tap starts the next one (after a moment, so a
+	// gesture already in flight doesn't skip the result).
+	if s.outcome != .Playing {
+		if ended && g.motion == .Tap && s.frame_time - s.end_time > 1.5 do restart(s)
+		return
+	}
 
 	switch g.digits {
 	case 1:
@@ -35,7 +40,8 @@ command :: proc(s: ^State, e: gestures.Event) {
 		case .Swipe:
 			if ended do swipe_command(s, e.start, e.pos)
 		case .Encircle_Clock:
-			if ended do lasso(s, gestures.path(&s.recognizer))
+			if ended && e.after_hold do arm_inside(s, gestures.path(&s.recognizer))
+			else if ended do lasso(s, gestures.path(&s.recognizer))
 		case .Encircle_Counter:
 			if ended do unlasso(s, gestures.path(&s.recognizer))
 		case .Hold:
@@ -43,7 +49,6 @@ command :: proc(s: ^State, e: gestures.Event) {
 				s.info_unit = nearest_unit(s, pts_to_world(s, e.pos), PICK_PTS / s.camera.zoom, Team.Player)
 			}
 			if stop do s.info_unit = NO_UNIT
-			// Arming Bumblers (hold, then encircle) lands with combat.
 		case .None, .Pinch, .Spread, .Rotate_Clock, .Rotate_Counter:
 		}
 
@@ -76,14 +81,27 @@ command :: proc(s: ^State, e: gestures.Event) {
 		}
 
 	case 3:
+		// Where the three fingers land says where production happens.
+		b := building_at(s, e.start)
 		switch g.motion {
 		case .Rotate_Clock, .Rotate_Counter:
-			// On a Factory this turns its build dial (with production);
-			// anywhere else it switches the selection's stance.
-			if ended && !over_own_building(s, e.pos, .Factory) do toggle_stance(s)
-		case .None, .Tap, .Hold, .Swipe, .Encircle_Clock, .Encircle_Counter, .Pinch, .Spread:
-			// Production: queue, cancel, rally, building placement, fuse,
-			// split. Lands with the Factory.
+			dir := g.motion == .Rotate_Clock ? 1 : -1
+			if ended {
+				if b != NO_UNIT do turn_dial(s, b, dir)
+				else do toggle_stance(s)
+			}
+		case .Tap:
+			if ended && b != NO_UNIT {
+				if !queue_drone(s, b, s.units[b].dial) do notify(s, "can't queue: alloy or queue full")
+			}
+		case .Encircle_Counter:
+			if ended && b != NO_UNIT do cancel_last(s, b)
+		case .Swipe:
+			if ended && b != NO_UNIT do s.units[b].rally = pts_to_world(s, e.pos)
+		case .Hold:
+			placement(s, e, b)
+		case .None, .Encircle_Clock, .Pinch, .Spread:
+			// Fuse and split land with fusion (after the slice).
 		}
 
 	case 4:
@@ -123,7 +141,22 @@ tap_command :: proc(s: ^State, at: [2]f32) {
 		order_attack(s, foe)
 		return
 	}
-	// Harvesting a ruin lands with the economy.
+	// A ruin or scrap pile: selected Bumblers harvest it, the rest go there.
+	if pile := nearest_scrap(s, p, reach); pile != NO_FEATURE {
+		n := 0
+		for &u, i in s.units {
+			if !u.alive || !u.selected || u.feral do continue
+			if u.kind == .Bumbler && !u.armed {
+				order_harvest(s, Unit_Id(i), pile)
+			} else {
+				u.order = .Move
+				u.target = NO_UNIT
+				u.goal = p + formation_slot(n + 3)
+			}
+			n += 1
+		}
+		return
+	}
 	order_move(s, p, .Move)
 }
 
@@ -169,7 +202,16 @@ lasso :: proc(s: ^State, path: []gestures.Vec2) {
 			best = Unit_Id(i)
 		}
 	}
-	if best != NO_UNIT do order_attack(s, best)
+	if best == NO_UNIT do return
+	// Armed Bumblers in the selection dive on it; everyone else focus-fires.
+	for &u, i in s.units {
+		if !u.alive || !u.selected || u.feral do continue
+		if u.kind == .Bumbler && u.armed do order_kamikaze(s, Unit_Id(i), best)
+		else if u.kind != .Bumbler {
+			u.order = .Attack
+			u.target = best
+		}
+	}
 }
 
 // Encircle counter-clockwise: deselect own drones inside, nothing else.
@@ -203,6 +245,7 @@ order_move :: proc(s: ^State, p: [2]f32, order: Order) {
 	n := 0
 	for &u in s.units {
 		if !u.alive || !u.selected || u.feral do continue
+		disarm(&u)
 		u.order = order
 		u.target = NO_UNIT
 		u.goal = p + formation_slot(n)
@@ -212,7 +255,7 @@ order_move :: proc(s: ^State, p: [2]f32, order: Order) {
 
 order_attack :: proc(s: ^State, target: Unit_Id) {
 	for &u in s.units {
-		if !u.alive || !u.selected || u.feral do continue
+		if !u.alive || !u.selected || u.feral || u.kind == .Bumbler do continue
 		u.order = .Attack
 		u.target = target
 	}
@@ -336,6 +379,68 @@ on_screen :: proc(s: ^State, p: [2]f32) -> bool {
 }
 
 // --- 3 fingers ---------------------------------------------------------------
+
+// The player's HQ or Factory under a 3-finger gesture (its starting
+// centroid), or NO_UNIT. Three fingers are wide, so the reach is too.
+building_at :: proc(s: ^State, at: [2]f32) -> Unit_Id {
+	id := nearest_unit(s, pts_to_world(s, at), 2 * PICK_PTS / s.camera.zoom, Team.Player)
+	u := unit(s, id)
+	if u != nil && (u.kind == .HQ || u.kind == .Factory) do return id
+	return NO_UNIT
+}
+
+PLACEABLE :: [3]Kind{.Tower, .Factory, .Scrapyard}
+
+// Three fingers held on open ground: a building ghost follows the fingers;
+// turning them picks Tower / Factory / Scrapyard; lifting places it (the
+// selected Bumblers build it, or the nearest one). Lifting near a screen
+// edge cancels.
+placement :: proc(s: ^State, e: gestures.Event, on_building: Unit_Id) {
+	if on_building != NO_UNIT do return
+	switch e.phase {
+	case .Began, .Changed:
+		if e.phase == .Began do s.place_kind = .Tower
+		s.placing = true
+		s.place_at = e.pos
+		steps := int(math.floor(e.rotation / math.to_radians(f32(40)) + 0.5))
+		kinds := PLACEABLE
+		s.place_kind = kinds[((steps % 3) + 3) % 3]
+	case .Ended:
+		s.placing = false
+		scr := screen_pts(s)
+		EDGE :: 30
+		if e.pos.x < EDGE || e.pos.y < EDGE || e.pos.x > scr.x - EDGE || e.pos.y > scr.y - EDGE do return
+		builders := make([dynamic]Unit_Id, context.temp_allocator)
+		for &u, i in s.units do if u.alive && u.selected && u.kind == .Bumbler && !u.feral do append(&builders, Unit_Id(i))
+		_, err := place_building(s, .Player, s.place_kind, pts_to_world(s, e.pos), builders[:])
+		switch err {
+		case .None:
+		case .No_Alloy:       notify(s, "not enough alloy")
+		case .No_Signal:      notify(s, "outside your mesh")
+		case .Blocked:        notify(s, "blocked")
+		case .No_Builder:     notify(s, "no Bumbler to build it")
+		case .Not_A_Building: 
+		}
+	case .Cancelled:
+		s.placing = false
+	}
+}
+
+notify :: proc(s: ^State, msg: cstring) {
+	s.notice = msg
+	s.notice_at = s.frame_time
+}
+
+// Hold, then loop around your own Bumblers: arm them.
+arm_inside :: proc(s: ^State, path: []gestures.Vec2) {
+	n := 0
+	for &u, i in s.units {
+		if u.alive && u.team == .Player && u.kind == .Bumbler && !u.feral && inside_path(s, path, u.pos) {
+			if arm(s, Unit_Id(i)) do n += 1
+		}
+	}
+	if n == 0 do notify(s, "nothing to arm (or no alloy)")
+}
 
 over_own_building :: proc(s: ^State, at: [2]f32, kind: Kind) -> bool {
 	id := nearest_unit(s, pts_to_world(s, at), PICK_PTS / s.camera.zoom, Team.Player)

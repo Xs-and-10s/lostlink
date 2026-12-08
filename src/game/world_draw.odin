@@ -21,11 +21,19 @@ TEAM_COLOR := [Team][4]f32{
 FERAL_COLOR :: [4]f32{1.0, 0.75, 0.2, 1}
 FLICKER_HZ  :: 14
 
+RUIN_COLOR  :: [4]f32{0.45, 0.45, 0.42, 1}
+SCRAP_COLOR :: [4]f32{0.75, 0.68, 0.5, 1}
+TREE_COLOR  :: [4]f32{0.16, 0.36, 0.2, 1}
+ARMED_COLOR :: [4]f32{1.0, 0.2, 0.15, 1}
+
 draw_world :: proc(r: ^sdl.Renderer, s: ^State) {
 	draw_world_grid(r, s)
+	draw_features(r, s)
 	draw_mesh(r, s)
 	for &u in s.units do if u.alive && is_building(u.kind) do draw_unit(r, s, &u)
 	for &u in s.units do if u.alive && !is_building(u.kind) do draw_unit(r, s, &u)
+	draw_shots(r, s)
+	draw_effects(r, s)
 	draw_hud(r, s)
 }
 
@@ -102,6 +110,11 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		on := int(s.frame_time * 6 + f64(u.pos.x)) % 2 == 0
 		col = on ? FERAL_COLOR : with_alpha(FERAL_COLOR, 0.4)
 	}
+	if u.built < 1 {
+		// A building site: faint, with its progress around it.
+		col = with_alpha(col, 0.35)
+		arc(r, c, rad * 1.4, -math.PI / 2, math.TAU * u.built, TEAM_COLOR[u.team])
+	}
 	switch u.kind {
 	case .HQ:
 		fill_poly(r, c, rad, 6, 0, with_alpha(col, 0.85))
@@ -114,6 +127,23 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		fill_poly(r, c, rad, 5, -math.PI / 2, with_alpha(col, 0.6))
 	case .Bumbler, .Wasp, .Relay:
 		draw_quad(r, c, rad, col, u.kind)
+	}
+	if u.kind == .Bumbler {
+		if u.carry > 0 do fill_poly(r, c + {0, rad * 0.9}, rad * 0.3, 4, 0, SCRAP_COLOR)
+		if u.arming {
+			// Visible to the enemy: a pulsing red ring while it arms.
+			pulse := f32(0.5 + 0.5 * math.sin(s.frame_time * 12))
+			ring(r, c, rad * (1.4 + 0.3 * pulse), with_alpha(ARMED_COLOR, 0.5 + 0.5 * pulse))
+		}
+		if u.armed do fill_poly(r, c, rad * 0.5, 8, 0, ARMED_COLOR)
+	}
+	if hpf := u.hp / st.hp; hpf < 0.999 && u.built >= 1 {
+		w := rad * 2
+		y := c.y + rad * 1.5
+		set_color(r, {0, 0, 0, 0.6})
+		sdl.RenderFillRect(r, &sdl.FRect{c.x - w / 2, y, w, max(s.px_per_pt * 1.5, 2)})
+		set_color(r, hpf > 0.35 ? [4]f32{0.4, 0.9, 0.4, 0.9} : [4]f32{1, 0.3, 0.2, 0.9})
+		sdl.RenderFillRect(r, &sdl.FRect{c.x - w / 2, y, w * hpf, max(s.px_per_pt * 1.5, 2)})
 	}
 	if u.selected do ring(r, c, rad * 1.9, with_alpha({1, 1, 1, 1}, 0.8))
 	if u.stance == .Hold_Fire && !u.feral {
@@ -161,4 +191,48 @@ fill_poly :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad: f32, sides: int, rot: f32,
 	}
 	sdl.SetRenderDrawBlendMode(r, {.BLEND})
 	sdl.RenderGeometry(r, nil, &verts[0], c.int(n + 1), &idx[0], c.int(n * 3))
+}
+
+draw_features :: proc(r: ^sdl.Renderer, s: ^State) {
+	for &f in s.features {
+		if !f.alive do continue
+		c := to_px(s, f.pos)
+		rad := f.size * s.camera.zoom * s.px_per_pt
+		switch f.kind {
+		case .Ruin:
+			// A broken block: two offset squares.
+			fill_poly(r, c, rad, 4, 0.3, with_alpha(RUIN_COLOR, 0.8))
+			fill_poly(r, c + rad * [2]f32{0.4, -0.3}, rad * 0.55, 4, 0.9, with_alpha(RUIN_COLOR, 0.6))
+		case .Scrap:
+			fill_poly(r, c, rad, 5, f.pos.x, with_alpha(SCRAP_COLOR, 0.7))
+		case .Tree:
+			fill_poly(r, c, rad, 7, f.pos.y, with_alpha(TREE_COLOR, 0.9))
+		}
+	}
+}
+
+// A short tracer for each shot fired in the last tenth of a second.
+draw_shots :: proc(r: ^sdl.Renderer, s: ^State) {
+	for &u in s.units {
+		if !u.alive || u.shot_age > 0.1 do continue
+		t := unit(s, u.shot_at)
+		if t == nil do continue
+		a, b := to_px(s, u.pos), to_px(s, t.pos)
+		set_color(r, with_alpha(u.team == .Player ? [4]f32{0.8, 1, 1, 1} : [4]f32{1, 0.8, 0.6, 1}, 0.9))
+		sdl.RenderLine(r, a.x, a.y, b.x, b.y)
+	}
+}
+
+draw_effects :: proc(r: ^sdl.Renderer, s: ^State) {
+	LIFE :: 0.5
+	for &e in s.effects {
+		age := f32(s.frame_time - e.born)
+		if e.born == 0 || age > LIFE || age < 0 do continue
+		k := age / LIFE
+		c := to_px(s, e.pos)
+		rad := e.size * s.camera.zoom * s.px_per_pt * (0.4 + k)
+		col := e.kind == .Blast ? ARMED_COLOR : FERAL_COLOR
+		fill_poly(r, c, rad * 0.7, 10, 0, with_alpha(col, 0.5 * (1 - k)))
+		ring(r, c, rad, with_alpha(col, 1 - k))
+	}
 }

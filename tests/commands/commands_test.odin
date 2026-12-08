@@ -17,7 +17,9 @@ FPS :: 60.0
 
 setup :: proc() -> ^game.State {
 	s := new(game.State, context.temp_allocator)
-	game.init(s)
+	st := game.DEFAULT_SETTINGS
+	st.scenario = "sandbox"
+	game.init(s, st)
 	s.px_per_pt = 3
 	s.screen = {2556, 1179}
 	game.update(s, 0.2, 0.2) // a few ticks: the mesh is up

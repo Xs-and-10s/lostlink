@@ -31,8 +31,8 @@ movement_tick :: proc(s: ^State, dt: f32) {
 		d := linalg.length(to)
 		if d > ARRIVE {
 			v = to / d * min(st.speed, d / dt)
-		} else if !u.feral && u.order != .Attack {
-			u.order = .None
+		} else if !u.feral && (u.order == .Move || u.order == .Attack_Move) {
+			u.order = .None // arrived; work orders (harvest, build, attack) keep going
 		}
 		// Separation from same-team drones.
 		for &o, j in s.units {
