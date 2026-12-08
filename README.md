@@ -23,6 +23,13 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/game.odin`       | The central game state and the fixed-tick clock.                          |
 | `src/game/input.odin`      | Touches through the recognizer; gestures to commands (once the grammar is signed off). |
 | `src/game/overlay.odin`    | The touch and gesture debug overlay.                                      |
+| `src/game/units.odin`      | Units: one fixed pool of drones and buildings, plain data.                |
+| `src/game/mesh.odin`       | The Mesh: signal propagation, who goes feral.                             |
+| `src/game/feral.odin`      | Feral instincts: hold, fight, or fly back into signal.                    |
+| `src/game/movement.odin`   | Steering toward goals, separation.                                        |
+| `src/game/camera.odin`     | Camera pan and zoom; map units ↔ points ↔ pixels.                         |
+| `src/game/world_draw.odin` | The map, lightning-line mesh, units.                                      |
+| `src/game/sandbox.odin`    | The Mesh sandbox setup: a few drones each side on an empty map.           |
 | `src/game/tuning.odin`     | `Tuning`: every gameplay number, overridden by `tuning.json5`.            |
 | `src/game/settings.odin`   | Playtest settings, from `playtest.json5`.                                 |
 | `src/game/draw.odin`       | Rendering.                                                                |
@@ -30,6 +37,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `playtest.json5`           | Feel and debug knobs (touch overlay, haptics).                            |
 | `tests/sim/`               | Headless tests of the clock: each system runs at its own rate.            |
 | `tests/gestures/`          | The recognizer, driven by synthetic touch sequences.                      |
+| `tests/mesh/`              | Signal values, feral drones, coming home, cut links.                      |
 | `tools/shot/`              | Renders a frame headless to BMP (offscreen SDL, software renderer).       |
 | `ios/project.yml`          | XcodeGen spec for the iOS app target.                                     |
 | `ios/main.c`               | Three-line C `main` that calls into the Odin library.                     |
@@ -79,6 +87,11 @@ scripts/run_desktop.sh            # debug build + run
 scripts/run_desktop.sh release    # optimized
 ```
 
+The Mesh sandbox (provisional controls, pending the gesture review): tap a
+drone to select it, tap the ground to send it, two-finger tap selects every
+drone on screen, two-finger swipe pans, two-finger pinch/spread zooms. Fly a
+drone out of signal to watch it go feral and come home.
+
 Mouse as fingers: drag is one finger. Hold `2`, `3` or `4` while pressing
 the button for that many fingers in a ring around the cursor. While
 dragging, `Shift` + up/down pinches or spreads the ring and `Ctrl` +
@@ -89,6 +102,7 @@ left/right turns it. `F1` toggles the gesture overlay, `Esc` quits.
 ```sh
 odin test tests/sim                                  # no window
 odin test tests/gestures                             # no SDL at all
+odin test tests/mesh
 HOLD=0.3 odin run tools/shot -debug -- /tmp/f.bmp 2556x1179 1.0 "1000:500,1150:560,1050:680"
 ```
 

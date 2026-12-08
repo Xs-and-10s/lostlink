@@ -21,7 +21,7 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 
 	set_color(r, GROUND)
 	sdl.RenderClear(r)
-	draw_grid(r, s)
+	draw_world(r, s)
 	draw_dev_label(r, s)
 	if s.settings.debug_overlay do draw_gesture_overlay(r, s)
 	sdl.RenderPresent(r)
@@ -30,13 +30,6 @@ draw :: proc(s: ^State, r: ^sdl.Renderer) {
 // Points to pixels: 1 point is 2 or 3 pixels on a phone.
 pt :: proc(s: ^State, v: f32) -> f32 {
 	return v * max(min(s.screen.x, s.screen.y) / 393, 1)
-}
-
-draw_grid :: proc(r: ^sdl.Renderer, s: ^State) {
-	set_color(r, GRID)
-	step := pt(s, 40)
-	for x := f32(0); x < s.screen.x; x += step do sdl.RenderLine(r, x, 0, x, s.screen.y)
-	for y := f32(0); y < s.screen.y; y += step do sdl.RenderLine(r, 0, y, s.screen.x, y)
 }
 
 ring :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad: f32, col: [4]f32) {

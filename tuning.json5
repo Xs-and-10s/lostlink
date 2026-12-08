@@ -29,4 +29,32 @@
     rotate_scale_tol: 0.15,
     sample_step: 4,
   },
+
+  // Units. hp, speed (u/s), link_range (u: how far this node's signal
+  // reaches), relay_factor (signal kept passing through it), size (u).
+  // A node's signal = the best in-range neighbour's signal x its own
+  // relay_factor, so HQ -> drone -> drone -> drone gives 0.6, 0.36, 0.216.
+  hq:        { hp: 2000, link_range: 20, relay_factor: 1.0, size: 2.2 },
+  tower:     { hp: 250,  link_range: 14, relay_factor: 0.8, size: 1.2 },
+  factory:   { hp: 400,  link_range: 8,  relay_factor: 0.8, size: 1.8 },
+  scrapyard: { hp: 150,  link_range: 0,  relay_factor: 0.8, size: 1.5 },
+  bumbler:   { hp: 40,  speed: 3.0, link_range: 6,  relay_factor: 0.6, size: 0.5 },
+  wasp:      { hp: 100, speed: 4.0, link_range: 6,  relay_factor: 0.6, size: 0.55 },
+  relay:     { hp: 50,  speed: 4.5, link_range: 12, relay_factor: 0.8, size: 0.6 },
+
+  mesh: {
+    hq_signal: 1.0,
+    feral_threshold: 0.3,   // below this a drone goes feral
+  },
+
+  // A feral drone re-decides every think_period s, picking the highest of:
+  // hold (hold_score), fight (fight_per_enemy x enemies within enemy_radius),
+  // return to the mesh (return_weight x (1 - signal)).
+  feral: {
+    think_period: 0.5,
+    hold_score: 0.3,
+    fight_per_enemy: 0.5,
+    return_weight: 0.8,
+    enemy_radius: 8,
+  },
 }

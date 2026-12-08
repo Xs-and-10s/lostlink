@@ -30,6 +30,13 @@ State :: struct {
 	// check the schedule with them.
 	runs: [System]u64,
 
+	// The world.
+	map_size: [2]f32, // u
+	units:    [MAX_UNITS]Unit,
+	hq:       [Team]Unit_Id,
+
+	camera: Camera,
+
 	// Screen, in render pixels. draw() fills these in.
 	screen: [2]f32,
 	safe:   [4]f32, // safe area x, y, w, h
@@ -55,6 +62,8 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 	s.tuning = sanitize_tuning(tuning)
 	s.px_per_pt = 1
 	gestures.init(&s.recognizer, s.tuning.gestures)
+	s.hq = {.Player = NO_UNIT, .Enemy = NO_UNIT}
+	setup_sandbox(s)
 }
 
 // Called once per frame with the real elapsed time, and the clock touches
@@ -80,9 +89,15 @@ update :: proc(s: ^State, dt: f64, now: f64) {
 // same match.
 sim_tick :: proc(s: ^State) {
 	t := &s.tuning
+	dt := 1 / f32(t.sim_hz)
 	s.tick += 1
+	if every(s.tick, f64(t.sim_hz) / f64(t.mesh_hz)) {
+		s.runs[.Mesh] += 1
+		mesh_tick(s)
+	}
+	feral_tick(s, dt)
 	s.runs[.Movement] += 1
-	if every(s.tick, f64(t.sim_hz) / f64(t.mesh_hz)) do s.runs[.Mesh] += 1
+	movement_tick(s, dt)
 	if every(s.tick, f64(t.sim_hz) / f64(t.combat_hz)) do s.runs[.Combat] += 1
 	if every(s.tick, t.ai_period * f64(t.sim_hz)) do s.runs[.AI] += 1
 }

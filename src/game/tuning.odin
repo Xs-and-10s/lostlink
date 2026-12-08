@@ -23,6 +23,39 @@ Tuning :: struct {
 
 	// Gesture timing windows and thresholds (gestures.Config).
 	gestures: gestures.Config,
+
+	// Per kind of unit (units.odin). Distances in map units (u).
+	hq:        Kind_Stats,
+	tower:     Kind_Stats,
+	factory:   Kind_Stats,
+	scrapyard: Kind_Stats,
+	bumbler:   Kind_Stats,
+	wasp:      Kind_Stats,
+	relay:     Kind_Stats,
+
+	mesh:  Mesh_Tuning,
+	feral: Feral_Tuning,
+}
+
+Kind_Stats :: struct {
+	hp:           f32,
+	speed:        f32, // u/s; 0 for buildings
+	link_range:   f32, // u: how far this node's signal reaches the next one
+	relay_factor: f32, // signal kept when the signal passes through this node
+	size:         f32, // u: radius, for drawing and picking
+}
+
+Mesh_Tuning :: struct {
+	hq_signal:       f32, // the HQ's own strength (1 = 100%)
+	feral_threshold: f32, // below this a drone goes feral
+}
+
+Feral_Tuning :: struct {
+	think_period:    f32, // s between decisions
+	hold_score:      f32, // constant score for holding position
+	fight_per_enemy: f32, // score per enemy within enemy_radius
+	return_weight:   f32, // score x (1 - signal) for flying back into the mesh
+	enemy_radius:    f32, // u
 }
 
 DEFAULT_TUNING :: Tuning {
@@ -31,6 +64,18 @@ DEFAULT_TUNING :: Tuning {
 	combat_hz = 10,
 	ai_period = 2.0,
 	gestures  = gestures.DEFAULT_CONFIG,
+
+	// Design doc §4–5 where it has numbers; ✎ marks guesses it doesn't have.
+	hq        = {hp = 2000, link_range = 20, relay_factor = 1.0, size = 2.2},
+	tower     = {hp = 250, link_range = 14, relay_factor = 0.8, size = 1.2},
+	factory   = {hp = 400, link_range = 8, relay_factor = 0.8, size = 1.8},  // ✎ factor
+	scrapyard = {hp = 150, link_range = 0, relay_factor = 0.8, size = 1.5},  // range 0: receives, never relays
+	bumbler   = {hp = 40, speed = 3.0, link_range = 6, relay_factor = 0.6, size = 0.5},  // ✎ link range
+	wasp      = {hp = 100, speed = 4.0, link_range = 6, relay_factor = 0.6, size = 0.55}, // ✎ link range
+	relay     = {hp = 50, speed = 4.5, link_range = 12, relay_factor = 0.8, size = 0.6}, // ✎ range; factor pending Mark
+
+	mesh  = {hq_signal = 1.0, feral_threshold = 0.3},
+	feral = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},
 }
 
 load_tuning :: proc() -> Tuning {

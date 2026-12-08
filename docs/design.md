@@ -67,6 +67,10 @@ Opening announcement: *"Establish mesh. Protect it. Take their flag."*
 
 Worked example: 0.6 per plain hop means HQ → drone → drone → drone gives 0.6, 0.36, then 0.216, which is feral. Towers (0.8) and HyperRelays (0.9) are what make long reach possible.
 
+**As built (2026-12-08, `src/game/mesh.odin`).** A node's signal is the best in-range neighbour's signal times the node's *own* relay factor, which is what makes the worked example come out at 0.6, 0.36, 0.216. "In range" means within the sender's link range. Strongest paths are computed exactly every mesh tick (no 3-hop cap). Link ranges for drones aren't in the notes, so these are guesses in `tuning.json5`: Bumbler and Wasp 6 u, Relay 12 u. Buildings relay at ×0.8; the Scrapyard receives but doesn't relay (range 0). The Relay's factor (×0.6 in the notes vs ×0.8 as a strong link) is waiting on Mark.
+
+**Balance note:** with the feral scores as written, *hold* (0.3) can never win: a feral drone's signal is under 0.3, so *return* scores at least 0.8 × 0.7 = 0.56. Feral drones always head home unless 2+ enemies are near. That may be what we want; flagging it.
+
 ✎ In chat you described the control zone as "the reach of towers, or a special type of drone". The notes go further: **every drone relays**, but plain drones relay poorly. The two ideas are compatible. Towers and relays are the good links, and ordinary drones are weak ones.
 
 ## 3. Resources
