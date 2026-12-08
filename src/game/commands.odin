@@ -23,6 +23,17 @@ command :: proc(s: ^State, e: gestures.Event) {
 	live := e.phase == .Began || e.phase == .Changed
 	stop := e.phase == .Ended || e.phase == .Cancelled
 
+	// Tutorial: SKIP, and a tap after the last lesson goes to the menu.
+	if s.mode == .Tutorial && ended && g == {1, .Tap} {
+		if button_at(s, e.pos) == .Skip {
+			press(s, .Skip)
+			return
+		}
+		if tutorial_done(s) && s.outcome == .Playing && s.frame_time - s.tut.step_time > 1 {
+			start(s, .Menu)
+			return
+		}
+	}
 	// Menu and pause buttons.
 	if s.mode == .Menu || s.paused {
 		if ended && g == {1, .Tap} {
@@ -118,7 +129,10 @@ command :: proc(s: ^State, e: gestures.Event) {
 		case .Tap:
 			if ended do s.paused = !s.paused
 		case .Hold:
-			if e.phase == .Began do s.mesh_view = true
+			if e.phase == .Began {
+				s.mesh_view = true
+				s.tut.mesh_viewed = true
+			}
 			if stop do s.mesh_view = false
 		case .Pinch:
 			if ended do overview(s, true)
@@ -228,6 +242,7 @@ lasso :: proc(s: ^State, path: []gestures.Vec2) {
 	}
 	if own_inside {
 		for &u in s.units do u.selected = selectable(&u) && inside_path(s, path, u.pos)
+		s.tut.lassos += 1
 		return
 	}
 	// Focus fire: the enemy inside nearest the loop's middle becomes

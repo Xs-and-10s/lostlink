@@ -133,7 +133,10 @@ spawn :: proc(s: ^State, kind: Kind, team: Team, pos: [2]f32) -> Unit_Id {
 			rally      = pos + {0, 4},
 			dial       = kind == .HQ ? .Bumbler : .Wasp,
 		}
-		if kind == .HQ do s.hq[team] = Unit_Id(i)
+		if kind == .HQ {
+			s.hq[team] = Unit_Id(i)
+			s.had_hq[team] = true
+		}
 		return Unit_Id(i)
 	}
 	return NO_UNIT

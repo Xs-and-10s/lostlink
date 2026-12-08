@@ -21,6 +21,7 @@ State :: struct {
 	settings: Settings,
 	tuning:   Tuning,
 	mode:     Mode, // menu, match, tutorial, sandbox (menu.odin)
+	tut:      Tutorial_Progress, // tutorial.odin
 
 	// Clock.
 	tick:        u64, // fixed ticks since the match started
@@ -36,6 +37,7 @@ State :: struct {
 	units:    [MAX_UNITS]Unit,
 	features: [MAX_FEATURES]Feature,
 	hq:       [Team]Unit_Id,
+	had_hq:   [Team]bool, // the tutorial's enemy gets its HQ late
 
 	// Per team.
 	alloy:    [Team]f32,
@@ -99,7 +101,7 @@ init :: proc(s: ^State, settings := DEFAULT_SETTINGS, tuning := DEFAULT_TUNING) 
 	switch s.mode {
 	case .Sandbox:  setup_sandbox(s)
 	case .Match:    setup_match(s)
-	case .Tutorial: setup_match(s) // the tutorial's own setup lands with it
+	case .Tutorial: setup_tutorial(s)
 	case .Menu:
 		setup_match(s)
 		s.ai_teams = {.Player, .Enemy} // AI vs AI behind the menu
@@ -136,6 +138,7 @@ update :: proc(s: ^State, dt: f64, now: f64) {
 	s.frame_time += dt
 	input_update(s, now)
 	menu_update(s)
+	tutorial_update(s)
 	if s.paused {
 		s.accumulator = 0
 		return

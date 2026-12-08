@@ -18,6 +18,7 @@ Small calls made while building the slice, all easy to change:
 - **Win:** hack (your linked drones hold the 8 u zone round the enemy HQ, uncontested, for 30 s; progress decays at half speed) → the enemy army defects; or destroy the HQ → the enemy army goes feral and you win.
 - **AI:** one utility AI, usable by either team, re-planning every 2 s: keeps Bumblers harvesting reachable scrap, builds Scrapyards by scrap and Towers toward scrap it can't reach, then picks Expand / Attack / Defend / Hunt mesh / Kamikaze. It pushes only while its signal holds, with Relays leading the army. It sees the whole map (no fog yet).
 - **Energy, wood, strike charges and fusion are not in the slice.**
+- **Menu and tutorial (Mark, 2026-12-08):** the game opens on a menu (TUTORIAL / MATCH VS AI). The tutorial is ten lessons (camera, select and move, lasso, the Mesh and feral drones, income via a Scrapyard, reach via Towers, production, fighting, Bumbler bombs, hacking to win) on a small map with no enemy AI; each lesson tops up alloy so it can't stall, and SKIP is always there. An animated ghost hand per gesture is planned next.
 
 **Balance flags (not tuned, for playtests):**
 

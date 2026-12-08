@@ -52,7 +52,7 @@ draw_hud :: proc(r: ^sdl.Renderer, s: ^State) {
 		c := to_px(s, u.pos)
 		rad := stats(&s.tuning, u.kind).size * s.camera.zoom * k
 		line := fmt.ctprintf("%v x%d", u.dial, u.queue_n)
-		text(r, s, c.x + rad + pt(s, 4), c.y + rad, line, with_alpha(col, 0.8))
+		text_centered(r, s, c.x, c.y + rad * 1.5 + pt(s, 4), line, with_alpha(col, 0.8)) // under it, clear of drones' labels
 		if u.queue_n > 0 {
 			f := u.prod_timer / stats(&s.tuning, u.queue[0]).build_time
 			arc(r, c, rad * 1.5, -1.5708, 6.2832 * f, with_alpha(col, 0.7))
@@ -74,7 +74,8 @@ draw_hud :: proc(r: ^sdl.Renderer, s: ^State) {
 	}
 
 	if s.notice != nil && s.frame_time - s.notice_at < 2 {
-		text(r, s, s.screen.x / 2 - pt(s, 60), s.safe[1] + pt(s, 22), s.notice, {1, 0.85, 0.5, 1})
+		ny := s.safe[1] + pt(s, s.mode == .Tutorial ? 62 : 22)
+		text_centered(r, s, s.screen.x / 2, ny, s.notice, {1, 0.85, 0.5, 1})
 	}
 
 	if s.outcome != .Playing {

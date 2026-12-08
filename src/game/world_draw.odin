@@ -37,6 +37,7 @@ draw_world :: proc(r: ^sdl.Renderer, s: ^State) {
 	draw_effects(r, s)
 	if s.mode == .Menu do draw_menu(r, s)
 	else do draw_hud(r, s)
+	if s.mode == .Tutorial do draw_tutorial(r, s)
 }
 
 draw_world_grid :: proc(r: ^sdl.Renderer, s: ^State) {

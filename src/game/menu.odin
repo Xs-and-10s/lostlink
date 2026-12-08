@@ -33,6 +33,7 @@ Button :: enum u8 {
 	Tutorial,
 	Match,
 	Menu, // on the pause screen
+	Skip, // in the tutorial
 }
 
 // A button's rectangle in points: x, y, w, h.
@@ -44,6 +45,10 @@ button_rect :: proc(s: ^State, b: Button) -> [4]f32 {
 	case .Tutorial: return {scr.x / 2 - w / 2, scr.y / 2 - 8, w, h}
 	case .Match:    return {scr.x / 2 - w / 2, scr.y / 2 + h + 8, w, h}
 	case .Menu:     return {scr.x / 2 - 70, scr.y / 2 + 28, 140, 40}
+	case .Skip:
+		right := (s.safe[0] + s.safe[2]) / max(s.px_per_pt, 0.01)
+		if right <= 0 do right = scr.x
+		return {right - 92, s.safe[1] / max(s.px_per_pt, 0.01) + 8, 80, 32}
 	}
 	return {}
 }
@@ -57,8 +62,10 @@ button_at :: proc(s: ^State, p: [2]f32) -> Button {
 	if s.mode == .Menu {
 		if check(s, .Tutorial, p) do return .Tutorial
 		if check(s, .Match, p) do return .Match
-	} else if s.paused && check(s, .Menu, p) {
-		return .Menu
+	} else if s.paused {
+		if check(s, .Menu, p) do return .Menu
+	} else if s.mode == .Tutorial && !tutorial_done(s) && s.outcome == .Playing {
+		if check(s, .Skip, p) do return .Skip
 	}
 	return .None
 }
@@ -66,9 +73,10 @@ button_at :: proc(s: ^State, p: [2]f32) -> Button {
 press :: proc(s: ^State, b: Button) {
 	switch b {
 	case .None:
-	case .Tutorial: notify(s, "the tutorial is coming next") // until it lands
+	case .Tutorial: start(s, .Tutorial)
 	case .Match:    start(s, .Match)
 	case .Menu:     start(s, .Menu)
+	case .Skip:     tutorial_next(s)
 	}
 }
 

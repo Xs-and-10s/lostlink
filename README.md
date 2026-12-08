@@ -33,6 +33,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `src/game/ai.odin`         | Utility AI commander (either team).                                       |
 | `src/game/effects.odin`    | Short-lived visual effects (tracers, blasts).                             |
 | `src/game/menu.odin`       | Main menu (TUTORIAL / MATCH) over an AI-vs-AI backdrop; modes.            |
+| `src/game/tutorial.odin`   | The ten-lesson tutorial: its map, steps, markers, SKIP.                   |
 | `src/game/match.odin`      | The vertical-slice map and starting forces.                               |
 | `src/game/feral.odin`      | Feral instincts: hold, fight, or fly back into signal.                    |
 | `src/game/movement.odin`   | Steering toward goals, separation.                                        |
@@ -48,7 +49,7 @@ copied from Tiny Monopole, with its gameplay, levels, audio and art left out.
 | `tests/gestures/`          | The recognizer, driven by synthetic touch sequences.                      |
 | `tests/mesh/`              | Signal values, feral drones, coming home, cut links.                      |
 | `tests/commands/`          | Gestures to commands end to end, on the sandbox.                          |
-| `tests/slice/`             | Economy, combat, both win conditions, AI-vs-AI reaching a result.         |
+| `tests/slice/`             | Economy, combat, both wins, AI vs AI, the menu, the tutorial.             |
 | `tools/match/`             | Headless AI-vs-AI match with a printed timeline.                          |
 | `tools/shot/`              | Renders a frame headless to BMP (offscreen SDL, software renderer).       |
 | `ios/project.yml`          | XcodeGen spec for the iOS app target.                                     |

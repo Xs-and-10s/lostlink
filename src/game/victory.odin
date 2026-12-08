@@ -45,7 +45,7 @@ victory_tick :: proc(s: ^State, dt: f32) {
 		}
 	}
 	for team in Team {
-		if s.hq[team] == NO_UNIT {
+		if s.had_hq[team] && s.hq[team] == NO_UNIT {
 			end_match(s, enemy_of(team), .Destroyed)
 			return
 		}

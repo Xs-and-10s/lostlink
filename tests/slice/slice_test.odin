@@ -246,3 +246,126 @@ menu_starts_a_match_and_pause_returns_to_it :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.mode, game.Mode.Menu)
 	testing.expect(t, !s.paused, "the menu isn't paused")
 }
+
+tutorial :: proc() -> ^game.State {
+	s := new(game.State, context.temp_allocator)
+	st := game.DEFAULT_SETTINGS
+	st.scenario = "tutorial"
+	game.init(s, st)
+	s.screen, s.px_per_pt = {852, 393}, 1
+	return s
+}
+
+step_of :: proc(s: ^game.State) -> cstring {
+	if game.tutorial_done(s) do return "done"
+	return game.TUTORIAL_STEPS[s.tut.step].text[0]
+}
+
+// No enemy HQ until the last lesson, and that doesn't win the game for you.
+@(test)
+tutorial_starts_quiet_and_skips_to_the_end :: proc(t: ^testing.T) {
+	s := tutorial()
+	run(s, 5)
+	testing.expect_value(t, s.outcome, game.Outcome.Playing)
+	testing.expect_value(t, s.tut.step, 0)
+	n := len(game.TUTORIAL_STEPS)
+	for _ in 0 ..< n - 1 {
+		game.press(s, .Skip)
+		run(s, 0.1)
+	}
+	testing.expect_value(t, s.tut.step, n - 1)
+	testing.expect(t, s.hq[.Enemy] != game.NO_UNIT, "their HQ appears for the last lesson")
+	testing.expect_value(t, s.outcome, game.Outcome.Playing)
+	game.press(s, .Skip)
+	testing.expect(t, game.tutorial_done(s), "done after the last skip")
+}
+
+// Lessons 1-7 by the same calls the gestures make.
+@(test)
+tutorial_lessons_advance :: proc(t: ^testing.T) {
+	s := tutorial()
+	game.camera_pan(s, {200, 0})
+	run(s, 1)
+	game.camera_zoom(s, 1.6, {400, 200})
+	run(s, 1)
+	testing.expectf(t, s.tut.step == 2, "camera lessons: at %v", step_of(s))
+
+	wasp := game.NO_UNIT
+	for &u, i in s.units do if u.alive && u.kind == .Wasp do wasp = game.Unit_Id(i)
+	game.select_only(s, wasp)
+	run(s, 1)
+	game.order_move(s, s.units[wasp].pos + {0, 8}, .Move)
+	run(s, 4)
+	testing.expectf(t, s.tut.step == 4, "select and move: at %v", step_of(s))
+
+	for &u in s.units do u.selected = u.alive && u.kind == .Bumbler
+	s.tut.lassos += 1 // lasso() itself is covered by tests/commands
+	run(s, 1)
+	s.tut.mesh_viewed = true
+	run(s, 1)
+	testing.expectf(t, s.tut.step == 6, "lasso and mesh view: at %v", step_of(s))
+
+	// Fly the Wasp past the edge: it goes feral, then comes home.
+	game.select_only(s, wasp)
+	game.order_move(s, game.TUT_PAST_EDGE + {4, 0}, .Move)
+	run(s, 60)
+	testing.expectf(t, s.tut.step == 8, "feral and home again: at %v", step_of(s))
+
+	// Scrapyard by the home ruin, built, then harvest 50.
+	_, err := game.place_building(s, .Player, .Scrapyard, game.TUT_HOME_RUIN + {-4, -3})
+	testing.expect_value(t, err, game.Place_Error.None)
+	run(s, 30)
+	testing.expectf(t, s.tut.step == 10, "scrapyard: at %v", step_of(s))
+	ruin := game.nearest_scrap(s, game.TUT_HOME_RUIN, 1)
+	for &u, i in s.units do if u.alive && u.kind == .Bumbler do game.order_harvest(s, game.Unit_Id(i), ruin)
+	run(s, 60)
+	testing.expectf(t, s.tut.step == 11, "income: at %v", step_of(s))
+
+	// A Tower toward the far ruin makes it reachable.
+	_, err = game.place_building(s, .Player, .Tower, {30, 28})
+	testing.expect_value(t, err, game.Place_Error.None)
+	run(s, 30)
+	testing.expectf(t, s.tut.step == 12, "tower: at %v", step_of(s))
+	far := game.nearest_scrap(s, game.TUT_FAR_RUIN, 1)
+	for &u, i in s.units do if u.alive && u.kind == .Bumbler do game.order_harvest(s, game.Unit_Id(i), far)
+	run(s, 30)
+	testing.expectf(t, s.tut.step == 13, "far ruin: at %v", step_of(s))
+}
+
+// The patrol and the Relay target stay to be fought, rather than flying off.
+@(test)
+tutorial_enemies_stay :: proc(t: ^testing.T) {
+	s := tutorial()
+	for s.tut.step < 15 do game.press(s, .Skip)
+	run(s, 10)
+	for id in s.tut.patrol {
+		u := game.unit(s, id)
+		if u == nil do continue
+		testing.expectf(t, u.pos.x < 45, "patrol drone wandered to %v", u.pos)
+	}
+	game.press(s, .Skip)
+	game.press(s, .Skip)
+	r := game.unit(s, s.tut.target)
+	testing.expect(t, r != nil, "the Relay target exists")
+	run(s, 10)
+	if r = game.unit(s, s.tut.target); r != nil do testing.expectf(t, r.pos.x < 45, "the Relay flew off to %v", r.pos)
+}
+
+// The last lesson can be won: two Towers east, then hold their HQ's ring.
+@(test)
+tutorial_hack_is_reachable :: proc(t: ^testing.T) {
+	s := tutorial()
+	for s.tut.step < len(game.TUTORIAL_STEPS) - 1 do game.press(s, .Skip)
+	_, e1 := game.place_building(s, .Player, .Tower, {30, 33})
+	testing.expect_value(t, e1, game.Place_Error.None)
+	run(s, 25)
+	_, e2 := game.place_building(s, .Player, .Tower, {43, 35})
+	testing.expect_value(t, e2, game.Place_Error.None)
+	run(s, 35)
+	game.spawn(s, .Wasp, .Player, {20, 35})
+	game.spawn(s, .Wasp, .Player, {20, 37})
+	for &u in s.units do u.selected = u.alive && u.team == .Player && u.kind == .Wasp
+	game.order_move(s, game.TUT_ENEMY_HQ + {-5, 0}, .Move)
+	run(s, 50)
+	testing.expectf(t, game.tutorial_done(s), "hack lesson: at %v, hack %v", step_of(s), s.hack[.Player])
+}
