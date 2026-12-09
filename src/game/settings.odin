@@ -19,25 +19,33 @@ import "core:log"
 PLAYTEST_FILE :: #load("../../playtest.json5")
 
 Settings :: struct {
-	scenario:        string, // "menu", or straight into "match", "tutorial" or "sandbox"
-	debug_overlay:   bool,
-	haptics:         bool,
-	haptic_strength: f32, // 0 (none) to 2; 1 is the tuned amount
-	ghost_alpha:     f32, // tutorial ghost fingertips: fill opacity, 0 to 1
-	ghost_pale:      f32, // how far player blue is lightened toward white, 0 to 1
-	sound:           bool,
-	sound_volume:    f32, // 0 to 1
+	scenario:             string, // "menu", or straight into "match", "tutorial" or "sandbox"
+	debug_overlay:        bool,
+	haptics:              bool,
+	haptic_strength:      f32, // 0 (none) to 2; 1 is the tuned amount
+	ghost_alpha:          f32, // tutorial ghost fingertips: fill opacity, 0 to 1
+	ghost_pale:           f32, // how far player blue is lightened toward white, 0 to 1
+	sound:                bool,
+	mesh_view_brightness: f32, // mesh view (4-finger hold): link brightness multiplier, 1 = as always shown
+	mesh_pulse:           f32, // mesh view: strength of the pulses running out from the HQ, 0 = off, up to 1
+	mesh_pulse_speed:     f32, // u/s the pulses travel
+	mesh_pulse_every:     f32, // s between pulses
+	sound_volume:         f32, // 0 to 1
 }
 
 DEFAULT_SETTINGS :: Settings {
-	scenario        = "match",
-	debug_overlay   = false,
-	haptics         = true,
-	haptic_strength = 1,
-	ghost_alpha     = 0.4,
-	ghost_pale      = 0.45,
-	sound           = true,
-	sound_volume    = 0.6,
+	scenario             = "match",
+	debug_overlay        = false,
+	haptics              = true,
+	haptic_strength      = 1,
+	ghost_alpha          = 0.4,
+	ghost_pale           = 0.45,
+	sound                = true,
+	mesh_view_brightness = 2,
+	mesh_pulse           = 0.8,
+	mesh_pulse_speed     = 30,
+	mesh_pulse_every     = 2.5,
+	sound_volume         = 0.6,
 }
 
 load_settings :: proc() -> Settings {
@@ -52,6 +60,10 @@ load_settings :: proc() -> Settings {
 	st.sound_volume = clamp(st.sound_volume, 0, 1)
 	st.ghost_alpha = clamp(st.ghost_alpha, 0, 1)
 	st.ghost_pale = clamp(st.ghost_pale, 0, 1)
+	st.mesh_view_brightness = clamp(st.mesh_view_brightness, 0.5, 5)
+	st.mesh_pulse = clamp(st.mesh_pulse, 0, 1)
+	st.mesh_pulse_speed = max(st.mesh_pulse_speed, 1)
+	st.mesh_pulse_every = max(st.mesh_pulse_every, 0.2)
 	log.infof("playtest settings: %v", st)
 	return st
 }

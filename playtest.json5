@@ -22,6 +22,15 @@
   ghost_alpha: 0.4,
   ghost_pale: 0.45,
 
+  // Mesh view (four-finger hold): links drawn mesh_view_brightness times
+  // brighter than usual, with pulses running out from the HQ along the links
+  // (mesh_pulse: strength, 0 = off, up to 1; mesh_pulse_speed in map units
+  // per second; one every mesh_pulse_every seconds).
+  mesh_view_brightness: 2,
+  mesh_pulse: 0.8,
+  mesh_pulse_speed: 30,
+  mesh_pulse_every: 2.5,
+
   // Temporary sound effects (tones made in code, until the real audio).
   sound: true,
   sound_volume: 0.6,
