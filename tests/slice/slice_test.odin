@@ -617,3 +617,51 @@ tutorial_dive_with_all_three :: proc(t: ^testing.T) {
 	testing.expectf(t, s.tut.step > 17, "the dive lesson: at %v", step_of(s))
 	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 2)
 }
+
+// Escorts wait out of reach of the target's guns (and Towers covering it),
+// so a Tower can't pick them off while they wait.
+@(test)
+escorts_wait_out_of_gun_range :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {20, 58})
+	bs := [3]game.Unit_Id{
+		game.spawn(s, .Bumbler, .Player, {26, 52}),
+		game.spawn(s, .Bumbler, .Player, {25, 50}),
+		game.spawn(s, .Bumbler, .Player, {26, 48}),
+	}
+	tower := game.spawn(s, .Tower, .Enemy, {40, 50})
+	s.units[tower].hp = 1e6 // survives every sting
+	cover := game.spawn(s, .Tower, .Enemy, {44, 56}) // covers it
+	s.units[cover].hp = 1e6
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], tower)
+	run(s, 2.5)
+	reach := s.tuning.tower.weapon_range
+	waiting := 0
+	for b in bs {
+		u := game.unit(s, b)
+		if u == nil || u.order != .Escort do continue
+		waiting += 1
+		testing.expectf(t, linalg.distance(u.goal, s.units[tower].pos) > reach, "waits in the Tower's reach at %v", u.goal)
+		testing.expectf(t, linalg.distance(u.goal, s.units[cover].pos) > reach, "waits in the cover's reach at %v", u.goal)
+		testing.expectf(t, u.hp == s.tuning.bumbler.hp, "shot while waiting: hp %v", u.hp)
+	}
+	testing.expect_value(t, waiting, 2)
+}
+
+// With no gun near, Escorts wait just clear of the blast.
+@(test)
+escorts_wait_close_with_no_guns :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {28, 58})
+	bs := [2]game.Unit_Id{game.spawn(s, .Bumbler, .Player, {30, 52}), game.spawn(s, .Bumbler, .Player, {30, 48})}
+	yard := game.spawn(s, .Scrapyard, .Enemy, {40, 50})
+	s.units[yard].hp = 1e6
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], yard)
+	run(s, 0.5)
+	for b in bs do if u := game.unit(s, b); u != nil && u.order == .Escort {
+		d := linalg.distance(u.goal, s.units[yard].pos)
+		testing.expectf(t, d < game.escort_distance(s, .Scrapyard) + 0.1, "waits close: %v", d)
+	}
+}

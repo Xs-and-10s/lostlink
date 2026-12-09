@@ -15,13 +15,14 @@ on its target and explodes within blast_reach, hitting everything (both
 teams) within blast_radius.
 
 Strikes (order_strike): when several armed Bumblers are sent at one target,
-only the nearest dives. The rest Escort: they hover just outside the blast
-and, while the target lives and nobody on their team is diving at it, the
+only the nearest dives. The rest Escort: they hover clear of the blast and
+out of reach of guns covering the target (escort_spot), and, while the target lives and nobody on their team is diving at it, the
 nearest of them dives next. So one sting per dive, never overkill, and the
 friendly blast never catches the others (design.md §0.1).
 */
 package game
 
+import "core:math"
 import "core:math/linalg"
 
 combat_tick :: proc(s: ^State, dt: f32) {
@@ -67,9 +68,7 @@ combat_tick :: proc(s: ^State, dt: f32) {
 				u.order = .Kamikaze
 				u.goal = t.pos
 			} else {
-				off := u.pos - t.pos
-				if linalg.length(off) < 1e-3 do off = {1, 0}
-				u.goal = t.pos + linalg.normalize(off) * escort_distance(s, t.kind)
+				u.goal = escort_spot(s, &u, t)
 			}
 			continue
 		}
@@ -182,6 +181,59 @@ order_strike :: proc(s: ^State, ids: []Unit_Id, target: Unit_Id) {
 escort_distance :: proc(s: ^State, k: Kind) -> f32 {
 	c := &s.tuning.combat
 	return stats(&s.tuning, k).size + c.blast_reach + c.blast_radius + stats(&s.tuning, .Bumbler).size + 1
+}
+
+// Where an Escort waits: on its own side of the target, clear of the blast
+// and, if there's such a spot within ESCORT_SEARCH, out of reach of the
+// target's guns and of any enemy Tower covering it. Otherwise just clear of
+// the blast.
+ESCORT_SEARCH :: 12 // u beyond the blast-safe distance
+escort_spot :: proc(s: ^State, u: ^Unit, t: ^Unit) -> [2]f32 {
+	off := u.pos - t.pos
+	if linalg.length(off) < 1e-3 do off = {1, 0}
+	dir := linalg.normalize(off)
+	near := escort_distance(s, t.kind)
+
+	// The guns to keep out of: the target's own, and enemy Towers in range of it.
+	Gun :: struct {
+		pos:   [2]f32,
+		reach: f32,
+	}
+	guns := make([dynamic]Gun, context.temp_allocator)
+	me := stats(&s.tuning, u.kind).size + 0.5
+	for &g in s.units {
+		if !g.alive || g.team != t.team || g.feral || g.built < 1 do continue
+		gs := stats(&s.tuning, g.kind)
+		if gs.damage <= 0 do continue
+		covers := &g == t || (g.kind == .Tower && linalg.distance(g.pos, t.pos) <= gs.weapon_range + stats(&s.tuning, t.kind).size)
+		if covers do append(&guns, Gun{g.pos, gs.weapon_range + me})
+	}
+	if len(guns) == 0 do return t.pos + dir * near
+
+	safe :: proc(p: [2]f32, guns: []Gun) -> bool {
+		for g in guns do if linalg.distance(p, g.pos) <= g.reach do return false
+		return true
+	}
+	// Nearest safe spot to the Escort, along its own bearing or swung up to
+	// 90 degrees either way.
+	best := t.pos + dir * near
+	best_d: f32 = 1e9
+	ANGLES :: [?]f32{0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.57, -1.57}
+	for a in ANGLES {
+		c, sn := math.cos(a), math.sin(a)
+		d := [2]f32{dir.x * c - dir.y * sn, dir.x * sn + dir.y * c}
+		for r := near; r <= near + ESCORT_SEARCH; r += 0.5 {
+			p := t.pos + d * r
+			if p.x < 0 || p.y < 0 || p.x > s.map_size.x || p.y > s.map_size.y do break
+			if !safe(p, guns[:]) do continue
+			if dd := linalg.distance(p, u.pos); dd < best_d {
+				best_d = dd
+				best = p
+			}
+			break
+		}
+	}
+	return best
 }
 
 // Is anyone on `team` diving at `target`?
