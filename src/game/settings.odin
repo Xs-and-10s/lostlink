@@ -31,6 +31,8 @@ Settings :: struct {
 	mesh_pulse_speed:     f32, // u/s the pulses travel
 	mesh_pulse_every:     f32, // s between pulses
 	sound_volume:         f32, // 0 to 1
+	tutorial_pan:         f32, // lesson 1: points of two-finger pan that count
+	tutorial_zoom:        f32, // lesson 1: zoom change that counts (0.2 = 20% in or out, added up)
 }
 
 DEFAULT_SETTINGS :: Settings {
@@ -46,6 +48,8 @@ DEFAULT_SETTINGS :: Settings {
 	mesh_pulse_speed     = 30,
 	mesh_pulse_every     = 2.5,
 	sound_volume         = 0.6,
+	tutorial_pan         = 80,
+	tutorial_zoom        = 0.2,
 }
 
 load_settings :: proc() -> Settings {
@@ -60,6 +64,8 @@ load_settings :: proc() -> Settings {
 	st.sound_volume = clamp(st.sound_volume, 0, 1)
 	st.ghost_alpha = clamp(st.ghost_alpha, 0, 1)
 	st.ghost_pale = clamp(st.ghost_pale, 0, 1)
+	st.tutorial_pan = max(st.tutorial_pan, 1)
+	st.tutorial_zoom = max(st.tutorial_zoom, 0.01)
 	st.mesh_view_brightness = clamp(st.mesh_view_brightness, 0.5, 5)
 	st.mesh_pulse = clamp(st.mesh_pulse, 0, 1)
 	st.mesh_pulse_speed = max(st.mesh_pulse_speed, 1)
