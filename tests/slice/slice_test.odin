@@ -529,3 +529,28 @@ every_gesture_step_has_a_ghost :: proc(t: ^testing.T) {
 	testing.expect_value(t, game.TUTORIAL_GHOSTS[len(game.TUTORIAL_GHOSTS) - 1].motion, game.Ghost_Motion.Tap)
 	testing.expect_value(t, game.TUTORIAL_GHOSTS[8].motion, game.Ghost_Motion.Hold_Twist) // place a Scrapyard
 }
+
+// More builders build faster, with diminishing returns: a Tower (8 s) takes
+// ~8 s with one Bumbler and ~4 s with four.
+@(test)
+more_bumblers_build_faster_with_diminishing_returns :: proc(t: ^testing.T) {
+	for crew in ([2]int{1, 4}) {
+		s := empty()
+		s.alloy[.Player] = 500
+		list: [dynamic]game.Unit_Id
+		defer delete(list)
+		for i in 0 ..< crew do append(&list, game.spawn(s, .Bumbler, .Player, {28, 48 + f32(i)}))
+		game.mesh_tick(s)
+		site, err := game.place_building(s, .Player, .Tower, {30, 50}, list[:])
+		testing.expect_value(t, err, game.Place_Error.None)
+		// They start beside it, so building starts at once.
+		want := f64(s.tuning.tower.build_time) / f64(game.build_speedup(s, crew))
+		run(s, want - 0.6)
+		testing.expectf(t, s.units[site].built < 1, "crew %d: not done before %.1f s", crew, want)
+		run(s, 1.2)
+		testing.expectf(t, s.units[site].built >= 1, "crew %d: done by %.1f s (at %v)", crew, want, s.units[site].built)
+	}
+	s := empty()
+	testing.expect_value(t, game.build_speedup(s, 4), f32(2))
+	testing.expect_value(t, game.build_speedup(s, 9), f32(2.5))
+}

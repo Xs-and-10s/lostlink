@@ -71,6 +71,11 @@
     ruin_scrap: 400,     // scrap in a ruin; ruins run out
     shrapnel: 0.3,       // a dead unit leaves this fraction of its cost as scrap
     build_reach: 2.5,    // u: a Bumbler builds from this close
+    // More Bumblers build faster, with diminishing returns: n of them build
+    // n ^ build_exponent times as fast, capped (Mark, 2026-12-09). 0.5 is
+    // the square root: 3 Bumblers x1.7, 4 x2, 6+ x2.5.
+    build_exponent: 0.5,
+    build_max_speedup: 2.5,
     place_signal: 0.3,   // buildings go only where your mesh is at least this strong
     queue_max: 5,
   },

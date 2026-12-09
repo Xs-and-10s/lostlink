@@ -102,7 +102,7 @@ TUTORIAL_STEPS := [?]Tutorial_Step{
 	{"5/10 INCOME", {"Hold THREE fingers on open ground: a building appears.", "Twist to SCRAPYARD, slide it near the ruin, lift."},
 		nil, proc(s: ^State) -> bool { return count_units(s, .Player, .Scrapyard, built_only = false) > 0 },
 		proc(s: ^State) -> ([2]f32, bool) { return TUT_HOME_RUIN, true }, nil},
-	{"5/10 INCOME", {"Your Bumblers build it. Scrap becomes alloy", "only at a Scrapyard."},
+	{"5/10 INCOME", {"Your Bumblers build it: more Bumblers build faster.", "Scrap becomes alloy only at a Scrapyard."},
 		nil, proc(s: ^State) -> bool { return count_units(s, .Player, .Scrapyard) > 0 },
 		proc(s: ^State) -> ([2]f32, bool) { return own_pos(s, .Scrapyard) }, nil},
 	{"5/10 INCOME", {"Select your Bumblers, then tap the ruin to harvest.", "Earn 50 alloy."},

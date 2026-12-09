@@ -16,6 +16,7 @@ in already set). Temporary looks until the visual pass.
 */
 package game
 
+import "core:fmt"
 import "core:math"
 import "core:math/linalg"
 import sdl "vendor:sdl3"
@@ -198,7 +199,13 @@ draw_building :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit, c: [2]f32, rad: f32
 	case .Bumbler, .Wasp, .Relay:
 	}
 
-	if u.built < 1 do scaffolding(r, c, rad, line, u.built)
+	if u.built < 1 {
+		scaffolding(r, c, rad, line, u.built)
+		// The crew's speed, beside the site: more Bumblers, faster.
+		if n := builders_at(s, Unit_Id((uintptr(u) - uintptr(&s.units[0])) / size_of(Unit))); n > 0 {
+			text(r, s, c.x + rad + pt(s, 4), c.y - rad, fmt.ctprintf("x%.1f", build_speedup(s, n)), {0.85, 0.8, 0.6, 1})
+		}
+	}
 }
 
 // A polygon outline as thick lines (same corners as fill_poly).

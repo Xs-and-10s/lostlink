@@ -16,6 +16,7 @@ to it and builds; it takes build_time s with one Bumbler, less with more.
 */
 package game
 
+import "core:math"
 import "core:math/linalg"
 
 economy_tick :: proc(s: ^State, dt: f32) {
@@ -187,12 +188,33 @@ build_step :: proc(s: ^State, id: Unit_Id, dt: f32) {
 	u.goal = site.pos
 	if linalg.distance(u.pos, site.pos) <= st.size + s.tuning.economy.build_reach {
 		u.goal = u.pos
-		step := dt / max(st.build_time, 0.1)
+		// Each of the n builders adds its share of n's combined speed.
+		n := builders_at(s, u.target)
+		step := dt / max(st.build_time, 0.1) * build_speedup(s, n) / f32(max(n, 1))
 		was := site.built
 		site.built = min(site.built + step, 1)
 		if was < 1 && site.built >= 1 && site.team == .Player do sound(s, .Built)
 		site.hp = min(site.hp + st.hp * step, st.hp)
 	}
+}
+
+// Bumblers at work on `site` (ordered to it and within reach).
+builders_at :: proc(s: ^State, site: Unit_Id) -> int {
+	b := unit(s, site)
+	if b == nil do return 0
+	reach := stats(&s.tuning, b.kind).size + s.tuning.economy.build_reach
+	n := 0
+	for &u in s.units {
+		if u.alive && u.kind == .Bumbler && !u.feral && u.order == .Build && u.target == site && linalg.distance(u.pos, b.pos) <= reach do n += 1
+	}
+	return n
+}
+
+// How many times one Bumbler's speed `n` builders manage together.
+build_speedup :: proc(s: ^State, n: int) -> f32 {
+	if n <= 0 do return 0
+	e := &s.tuning.economy
+	return min(math.pow(f32(n), e.build_exponent), max(e.build_max_speedup, 1))
 }
 
 // --- Production ----------------------------------------------------------------
