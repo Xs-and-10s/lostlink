@@ -131,15 +131,8 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		arc(r, c, rad * 1.4, -math.PI / 2, math.TAU * u.built, TEAM_COLOR[u.team])
 	}
 	switch u.kind {
-	case .HQ:
-		fill_poly(r, c, rad, 6, 0, with_alpha(col, 0.85))
-		ring(r, c, rad * 1.25, with_alpha(col, 0.5))
-	case .Tower:
-		fill_poly(r, c, rad, 3, -math.PI / 2, with_alpha(col, 0.85))
-	case .Factory:
-		fill_poly(r, c, rad, 4, math.PI / 4, with_alpha(col, 0.85))
-	case .Scrapyard:
-		fill_poly(r, c, rad, 12, 0, with_alpha(col, 0.6)) // a round yard
+	case .HQ, .Tower, .Factory, .Scrapyard:
+		draw_building(r, s, u, c, rad, col)
 	case .Bumbler, .Wasp, .Relay:
 		draw_drone(r, s, c, rad, col, u)
 	}
@@ -246,20 +239,18 @@ fill_poly :: proc(r: ^sdl.Renderer, ctr: [2]f32, rad: f32, sides: int, rot: f32,
 }
 
 draw_features :: proc(r: ^sdl.Renderer, s: ^State) {
+	harvestable := s.mode != .Menu && selected_bumblers(s) > 0
 	for &f in s.features {
 		if !f.alive do continue
 		c := to_px(s, f.pos)
 		rad := f.size * s.camera.zoom * s.px_per_pt
 		switch f.kind {
 		case .Ruin:
-			// A broken block: two offset squares.
-			fill_poly(r, c, rad, 4, 0.3, with_alpha(RUIN_COLOR, 0.8))
-			fill_poly(r, c + rad * [2]f32{0.4, -0.3}, rad * 0.55, 4, 0.9, with_alpha(RUIN_COLOR, 0.6))
-			// What's left, under it.
-			if s.camera.zoom >= 4 do text_centered(r, s, c.x, c.y + rad + pt(s, 3), fmt.ctprintf("%d", int(f.amount + 0.5)), with_alpha(SCRAP_COLOR, 0.9))
+			draw_ruin(r, s, &f, harvestable)
 		case .Scrap:
 			fill_poly(r, c, rad, 5, f.pos.x, with_alpha(SCRAP_COLOR, 0.7))
-			if s.camera.zoom >= 4 do text_centered(r, s, c.x, c.y + rad + pt(s, 3), fmt.ctprintf("%d", int(f.amount + 0.5)), with_alpha(SCRAP_COLOR, 0.7))
+			if harvestable do ring(r, c, rad * 1.5, with_alpha(SCRAP_COLOR, 0.35 + 0.3 * (0.5 + 0.5 * math.sin(f32(s.frame_time) * 4))))
+			if s.camera.zoom >= 4 do text_centered(r, s, c.x, c.y - rad - pt(s, 12), fmt.ctprintf("SCRAP %d", int(f.amount + 0.5)), with_alpha(SCRAP_COLOR, 0.7))
 		case .Tree:
 			fill_poly(r, c, rad, 7, f.pos.y, with_alpha(TREE_COLOR, 0.9))
 		}
