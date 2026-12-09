@@ -34,6 +34,7 @@ Order :: enum u8 {
 	Harvest,     // Bumbler: scrap from `pile` to the nearest Scrapyard, repeat
 	Build,       // Bumbler: fly to the building `target` and build it
 	Kamikaze,    // armed Bumbler: dive on `target` and explode
+	Escort,      // armed Bumbler: hover just outside the blast near `target`, dive if needed
 }
 
 Stance :: enum u8 {

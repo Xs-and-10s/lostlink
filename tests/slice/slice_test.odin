@@ -554,3 +554,66 @@ more_bumblers_build_faster_with_diminishing_returns :: proc(t: ^testing.T) {
 	testing.expect_value(t, game.build_speedup(s, 4), f32(2))
 	testing.expect_value(t, game.build_speedup(s, 9), f32(2.5))
 }
+
+// Three Bumblers at a 50 hp target: one sting does it, the other two hover
+// clear of the blast and stay armed.
+@(test)
+strike_sends_one_sting_at_a_time :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {28, 58})
+	bs := [3]game.Unit_Id{
+		game.spawn(s, .Bumbler, .Player, {30, 52}),
+		game.spawn(s, .Bumbler, .Player, {29, 50}),
+		game.spawn(s, .Bumbler, .Player, {30, 48}),
+	}
+	relay := game.spawn(s, .Scrapyard, .Enemy, {40, 50}) // holds still, no gun
+	s.units[relay].hp = 50
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], relay)
+	dives := 0
+	for b in bs do if s.units[b].order == .Kamikaze do dives += 1
+	testing.expect_value(t, dives, 1)
+	run(s, 8)
+	testing.expect(t, game.unit(s, relay) == nil, "the target is gone")
+	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 2)
+	for b in bs {
+		if u := game.unit(s, b); u != nil {
+			testing.expect(t, u.armed, "survivors keep their sting")
+			testing.expect_value(t, u.order, game.Order.None)
+		}
+	}
+}
+
+// A tougher target: the next one dives when the last went off, until it dies.
+@(test)
+strike_keeps_diving_until_the_target_dies :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {28, 58})
+	bs: [5]game.Unit_Id
+	for &b, i in bs do b = game.spawn(s, .Bumbler, .Player, {28, 46 + 2 * f32(i)})
+	tower := game.spawn(s, .Factory, .Enemy, {40, 50})
+	s.units[tower].hp = 150 // three stings' worth
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], tower)
+	run(s, 20)
+	testing.expect(t, game.unit(s, tower) == nil, "the Tower is gone")
+	left := game.count_units(s, .Player, .Bumbler)
+	testing.expectf(t, left == 2, "three stings, no more: %v of 5 left", left)
+}
+
+// Tutorial lesson 9: all three selected and looped round the Relay.
+@(test)
+tutorial_dive_with_all_three :: proc(t: ^testing.T) {
+	s := tutorial()
+	for s.tut.step < 17 do game.press(s, .Skip)
+	r := game.unit(s, s.tut.target)
+	testing.expect(t, r != nil, "the Relay target exists")
+	strikers: [dynamic]game.Unit_Id
+	strikers.allocator = context.temp_allocator
+	for &u, i in s.units do if u.alive && u.team == .Player && u.kind == .Bumbler && u.armed do append(&strikers, game.Unit_Id(i))
+	testing.expect_value(t, len(strikers), 3)
+	game.order_strike(s, strikers[:], s.tut.target)
+	run(s, 15)
+	testing.expectf(t, s.tut.step > 17, "the dive lesson: at %v", step_of(s))
+	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 2)
+}

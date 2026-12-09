@@ -273,15 +273,18 @@ lasso :: proc(s: ^State, path: []gestures.Vec2) {
 		}
 	}
 	if best == NO_UNIT do return
-	// Armed Bumblers in the selection dive on it; everyone else focus-fires.
+	// Armed Bumblers in the selection strike it one sting at a time;
+	// everyone else focus-fires.
+	strikers := make([dynamic]Unit_Id, context.temp_allocator)
 	for &u, i in s.units {
 		if !u.alive || !u.selected || u.feral do continue
-		if u.kind == .Bumbler && u.armed do order_kamikaze(s, Unit_Id(i), best)
+		if u.kind == .Bumbler && u.armed do append(&strikers, Unit_Id(i))
 		else if u.kind != .Bumbler {
 			u.order = .Attack
 			u.target = best
 		}
 	}
+	order_strike(s, strikers[:], best)
 }
 
 // Encircle counter-clockwise: deselect own drones inside, nothing else.

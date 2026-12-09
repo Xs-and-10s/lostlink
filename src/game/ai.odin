@@ -314,15 +314,17 @@ ai_kamikaze :: proc(s: ^State, team: Team, spare: int) {
 	}
 	if target == NO_UNIT do return
 	sent := 0
+	strikers := make([dynamic]Unit_Id, context.temp_allocator)
 	for &u, i in s.units {
 		if sent >= spare || !u.alive || u.team != team || u.kind != .Bumbler || u.feral do continue
 		if u.armed {
-			order_kamikaze(s, Unit_Id(i), target)
+			if u.order != .Kamikaze && u.order != .Escort do append(&strikers, Unit_Id(i))
 		} else if !u.arming {
 			arm(s, Unit_Id(i))
 		}
 		sent += 1
 	}
+	order_strike(s, strikers[:], target)
 }
 
 // The nearest scrap a Bumbler can work without going feral.
