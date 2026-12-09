@@ -77,6 +77,16 @@ main :: proc() {
 		for s.tut.step < n do game.press(s, .Skip)
 	}
 
+	// MESH=1: the four-finger mesh view; MESH=old: as it looked before the
+	// brighter view and pulses.
+	if m := os.get_env("MESH", context.temp_allocator); m != "" {
+		s.mesh_view = true
+		if m == "old" {
+			s.settings.mesh_view_brightness = 1
+			s.settings.mesh_pulse = 0
+		}
+	}
+
 	// Points are pixels / 3 on this fake phone.
 	s.px_per_pt = 3
 	DT :: 1.0 / 60.0

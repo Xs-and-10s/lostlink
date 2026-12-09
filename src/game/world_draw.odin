@@ -58,6 +58,12 @@ draw_world_grid :: proc(r: ^sdl.Renderer, s: ^State) {
 
 draw_mesh :: proc(r: ^sdl.Renderer, s: ^State) {
 	frame := u32(s.frame_time * FLICKER_HZ)
+	view := s.mesh_view && s.mode != .Menu
+	bright: f32 = view ? s.settings.mesh_view_brightness : 1
+	// Mesh view: pulses run outward from each HQ along the links, like the
+	// signal flowing, one every mesh_pulse_every seconds.
+	front := f32(math.mod(s.frame_time, f64(max(s.settings.mesh_pulse_every, 0.1)))) * s.settings.mesh_pulse_speed
+	pulse := view ? s.settings.mesh_pulse : 0
 	for &u, i in s.units {
 		if !u.alive || u.source == NO_UNIT do continue
 		src := &s.units[u.source]
@@ -67,13 +73,40 @@ draw_mesh :: proc(r: ^sdl.Renderer, s: ^State) {
 		k := clamp((u.signal - thr) / max(1 - thr, 0.01), 0, 1)
 		col := linalg.lerp(FERAL_COLOR, TEAM_COLOR[u.team], min(k * 2.5, 1))
 		a := 0.12 + 0.88 * k * k
+		if view do a = min(max(a * bright, 0.45 + 0.55 * k), 1) // even weak links read
 		seed := u32(i) * 2654435761 ~ frame * 40503
 		lightning(r, s, src.pos, u.pos, with_alpha(col, a), seed)
-		if u.signal > 0.6 {
-			// Strong links get a second, fainter strand.
+		if u.signal > 0.6 || view {
+			// Strong links get a second, fainter strand (every link in mesh view).
 			lightning(r, s, src.pos, u.pos, with_alpha(col, a * 0.4), seed ~ 0x9E3779B9)
 		}
+		if pulse > 0 {
+			// Where the pulse front crosses this link, a bright bead.
+			d0 := hops_from_hq(s, u.source)
+			l := linalg.distance(src.pos, u.pos)
+			if front >= d0 && front <= d0 + l && l > 0.01 {
+				p := to_px(s, linalg.lerp(src.pos, u.pos, (front - d0) / l))
+				glow := linalg.lerp(col, [4]f32{1, 1, 1, 1}, 0.5)
+				fill_poly(r, p, pt(s, 7), 12, 0, with_alpha(glow, pulse * 0.25))
+				fill_poly(r, p, pt(s, 4), 12, 0, with_alpha(glow, pulse * 0.6))
+				fill_poly(r, p, pt(s, 2), 12, 0, with_alpha({1, 1, 1, 1}, pulse))
+			}
+		}
 	}
+}
+
+// How far the signal has travelled to reach `id`, along its chain of
+// sources back to the HQ (map units).
+hops_from_hq :: proc(s: ^State, id: Unit_Id) -> f32 {
+	d: f32
+	cur := id
+	for _ in 0 ..< 64 {
+		u := &s.units[cur]
+		if u.source == NO_UNIT do break
+		d += linalg.distance(u.pos, s.units[u.source].pos)
+		cur = u.source
+	}
+	return d
 }
 
 // A jagged line from a to b (map units), jags across the line up to ~0.6 u.
@@ -160,10 +193,10 @@ draw_unit :: proc(r: ^sdl.Renderer, s: ^State, u: ^Unit) {
 		sdl.RenderLine(r, c.x - rad * 1.3, c.y + rad * 1.3, c.x + rad * 1.3, c.y - rad * 1.3)
 	}
 	if s.mesh_view && st.link_range > 0 && !u.feral {
-		ring(r, c, st.link_range * s.camera.zoom * s.px_per_pt, with_alpha(col, 0.15))
+		ring(r, c, st.link_range * s.camera.zoom * s.px_per_pt, with_alpha(col, min(0.15 * s.settings.mesh_view_brightness, 0.6)))
 	}
 	if (s.settings.debug_overlay || s.mesh_view) && u.kind != .HQ && s.mode != .Menu {
-		text(r, s, c.x + rad * 1.4, c.y - rad * 1.4, fmt.ctprintf("%d%%", int(u.signal * 100 + 0.5)), with_alpha(col, 0.7))
+		text(r, s, c.x + rad * 1.4, c.y - rad * 1.4, fmt.ctprintf("%d%%", int(u.signal * 100 + 0.5)), with_alpha(col, s.mesh_view ? 0.95 : 0.7))
 	}
 }
 
