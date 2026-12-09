@@ -63,6 +63,8 @@ Economy_Tuning :: struct {
 	ruin_scrap:      f32, // scrap in a ruin
 	shrapnel:        f32, // fraction of a dead unit's cost left as scrap
 	build_reach:     f32, // u: how close a Bumbler must be to build
+	build_exponent:  f32, // n builders build n ^ this times as fast...
+	build_max_speedup: f32, // ...up to this
 	place_signal:    f32, // a new building must go where the mesh is at least this strong
 	queue_max:       int,
 }
@@ -115,7 +117,7 @@ DEFAULT_TUNING :: Tuning {
 
 	mesh    = {hq_signal = 1.0, feral_threshold = 0.3},
 	feral   = {think_period = 0.5, hold_score = 0.3, fight_per_enemy = 0.5, return_weight = 0.8, enemy_radius = 8},
-	economy = {start_alloy = 200, carry = 10, harvest_rate = 5, harvest_reach = 1.0, ruin_scrap = 400, shrapnel = 0.3, build_reach = 2.5, place_signal = 0.3, queue_max = 5},
+	economy = {start_alloy = 200, carry = 10, harvest_rate = 5, harvest_reach = 1.0, ruin_scrap = 400, shrapnel = 0.3, build_reach = 2.5, build_exponent = 0.5, build_max_speedup = 2.5, place_signal = 0.3, queue_max = 5},
 	combat  = {always_armed = true, arm_cost = 10, arm_time = 3, blast_radius = 2.5, blast_reach = 0.8, chase_ratio = 0.8},
 	hack    = {time = 30, speedup_exponent = 0.5, max_speedup = 2.5, radius = 8, decay = 0.5},
 }
