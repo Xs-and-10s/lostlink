@@ -665,3 +665,29 @@ escorts_wait_close_with_no_guns :: proc(t: ^testing.T) {
 		testing.expectf(t, d < game.escort_distance(s, .Scrapyard) + 0.1, "waits close: %v", d)
 	}
 }
+
+// Lesson 1 through real touches: a modest pan, then a modest zoom. Touch
+// times come from the game's own clock (the shared `clock` races between tests).
+drag2 :: proc(s: ^game.State, a0, b0, a1, b1: [2]f32) {
+	game.touch(s, {id = 1, phase = .Down, pos = a0, time = s.frame_time})
+	game.touch(s, {id = 2, phase = .Down, pos = b0, time = s.frame_time + 0.01})
+	for i in 1 ..= 24 {
+		u := f32(i) / 24
+		game.update(s, DT, s.frame_time + DT)
+		game.touch(s, {id = 1, phase = .Move, pos = linalg.lerp(a0, a1, u), time = s.frame_time})
+		game.touch(s, {id = 2, phase = .Move, pos = linalg.lerp(b0, b1, u), time = s.frame_time})
+	}
+	game.touch(s, {id = 1, phase = .Up, pos = a1, time = s.frame_time})
+	game.touch(s, {id = 2, phase = .Up, pos = b1, time = s.frame_time + 0.01})
+	for _ in 0 ..< 6 do game.update(s, DT, s.frame_time + DT)
+}
+
+@(test)
+tutorial_camera_lesson_takes_a_modest_pan_and_zoom :: proc(t: ^testing.T) {
+	s := tutorial()
+	for _ in 0 ..< 20 do game.update(s, DT, s.frame_time + DT)
+	drag2(s, {400, 200}, {440, 200}, {490, 200}, {530, 200}) // 90 pt pan
+	testing.expectf(t, s.tut.step == 1, "a 90 pt pan: at %v", step_of(s))
+	drag2(s, {400, 200}, {460, 200}, {390, 200}, {470, 200}) // fingers 60 -> 80 pt apart
+	testing.expectf(t, s.tut.step == 2, "a third bigger zoom: at %v", step_of(s))
+}

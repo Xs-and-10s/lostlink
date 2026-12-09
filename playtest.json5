@@ -31,6 +31,12 @@
   mesh_pulse_speed: 30,
   mesh_pulse_every: 2.5,
 
+  // Tutorial lesson 1: how much two-finger pan (points; the screen is about
+  // 850 wide) and how much zoom (0.2 = 20% in or out, added up over
+  // pinches) move you on.
+  tutorial_pan: 80,
+  tutorial_zoom: 0.2,
+
   // Temporary sound effects (tones made in code, until the real audio).
   sound: true,
   sound_volume: 0.6,

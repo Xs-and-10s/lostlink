@@ -72,9 +72,9 @@ setup_tutorial :: proc(s: ^State) {
 TUTORIAL_STEPS := [?]Tutorial_Step{
 	// 1 Camera
 	{"1/10 CAMERA", {"Drag with TWO fingers to move the camera.", ""},
-		nil, proc(s: ^State) -> bool { return s.tut.panned >= 150 }, nil, nil},
+		nil, proc(s: ^State) -> bool { return s.tut.panned >= s.settings.tutorial_pan }, nil, nil},
 	{"1/10 CAMERA", {"Pinch or spread two fingers to zoom.", ""},
-		nil, proc(s: ^State) -> bool { return s.tut.zoomed >= 0.4 }, nil, nil},
+		nil, proc(s: ^State) -> bool { return s.tut.zoomed >= math.ln(1 + s.settings.tutorial_zoom) }, nil, nil},
 	// 2 Select and move
 	{"2/10 SELECT AND MOVE", {"Tap your Wasp (the gun drone) to select it.", ""},
 		nil, proc(s: ^State) -> bool { return any_own(s, .Wasp, proc(u: ^Unit) -> bool { return u.selected }) },
