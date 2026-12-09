@@ -67,6 +67,10 @@ main :: proc() {
 		s.units[site].built = 0.45
 		game.spawn(s, .Tower, .Player, hq + {40, 0}) // far out: no link
 		game.mesh_tick(s)
+		// ZOOM=z: close in on the showcase.
+		if z := strconv.atof(os.get_env("ZOOM", context.temp_allocator)); z > 0 {
+			s.camera = {center = hq + {8, 0}, zoom = f32(z)}
+		}
 	}
 	// TUT_STEP=n: skip the tutorial ahead to step n.
 	if n := strconv.atoi(os.get_env("TUT_STEP", context.temp_allocator)); n > 0 {
