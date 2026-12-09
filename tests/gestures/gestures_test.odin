@@ -357,3 +357,21 @@ three_finger_twist_with_a_wobble_rotates :: proc(t: ^testing.T) {
 	w := Wobbly{50, 0.15}
 	expect_gesture(t, play(3, 0.4, wobbly_twist, &w), {3, .Rotate_Clock})
 }
+
+// Four fingers laid side by side, straight or in a hand's natural arc (outer
+// fingers a little lower), hold and tap like any other four.
+hand :: proc(i, n: int, u: f32, data: rawptr) -> Vec2 {
+	drop := (^f32)(data)^
+	x := (f32(i) - f32(n - 1) / 2) * 45
+	edge := abs(f32(i) - f32(n - 1) / 2) / (f32(n - 1) / 2)
+	return CENTER + {x, drop * edge * edge}
+}
+
+@(test)
+four_fingers_in_a_line_or_arc :: proc(t: ^testing.T) {
+	for drop in ([]f32{0, 25}) {
+		d := drop
+		expect_gesture(t, play(4, 0.8, hand, &d), {4, .Hold})
+		expect_gesture(t, play(4, 0.1, hand, &d), {4, .Tap})
+	}
+}

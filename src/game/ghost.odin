@@ -121,7 +121,7 @@ draw_ghost :: proc(r: ^sdl.Renderer, s: ^State) {
 	// A press: the hold ring fills for holds.
 	if down && (g.motion == .Hold || g.motion == .Hold_Twist || g.motion == .Hold_Loop) {
 		hk := g.motion == .Hold ? k : clamp(k / 0.3, 0, 1)
-		arc(r, centre, spread + pt(s, 24), -math.PI / 2, math.TAU * hk, with_alpha({1, 0.85, 0.5, 1}, 0.7 * fade))
+		arc(r, centre, g.digits == 4 ? pt(s, 80) : spread + pt(s, 24), -math.PI / 2, math.TAU * hk, with_alpha({1, 0.85, 0.5, 1}, 0.7 * fade))
 	}
 	tap_pulse: f32 = 1
 	if g.motion == .Tap {
@@ -130,7 +130,14 @@ draw_ghost :: proc(r: ^sdl.Renderer, s: ^State) {
 	}
 	for i in 0 ..< g.digits {
 		p := centre
-		if g.digits > 1 {
+		if g.digits == 4 {
+			// Four fingertips side by side in a hand's natural arc, the
+			// outer two a little lower (Mark), not a diamond.
+			side := f32(i) - 1.5
+			off := [2]f32{side * pt(s, 36), (abs(side) - 0.5) * pt(s, 12)}
+			c, sn := math.cos(turn), math.sin(turn)
+			p += {off.x * c - off.y * sn, off.x * sn + off.y * c}
+		} else if g.digits > 1 {
 			a := -math.PI / 2 + turn + f32(i) / f32(g.digits) * math.TAU
 			p += spread * [2]f32{math.cos(a), math.sin(a)}
 		}
