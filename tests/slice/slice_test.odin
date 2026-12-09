@@ -554,3 +554,114 @@ more_bumblers_build_faster_with_diminishing_returns :: proc(t: ^testing.T) {
 	testing.expect_value(t, game.build_speedup(s, 4), f32(2))
 	testing.expect_value(t, game.build_speedup(s, 9), f32(2.5))
 }
+
+// Three Bumblers at a 50 hp target: one sting does it, the other two hover
+// clear of the blast and stay armed.
+@(test)
+strike_sends_one_sting_at_a_time :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {28, 58})
+	bs := [3]game.Unit_Id{
+		game.spawn(s, .Bumbler, .Player, {30, 52}),
+		game.spawn(s, .Bumbler, .Player, {29, 50}),
+		game.spawn(s, .Bumbler, .Player, {30, 48}),
+	}
+	relay := game.spawn(s, .Scrapyard, .Enemy, {40, 50}) // holds still, no gun
+	s.units[relay].hp = 50
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], relay)
+	dives := 0
+	for b in bs do if s.units[b].order == .Kamikaze do dives += 1
+	testing.expect_value(t, dives, 1)
+	run(s, 8)
+	testing.expect(t, game.unit(s, relay) == nil, "the target is gone")
+	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 2)
+	for b in bs {
+		if u := game.unit(s, b); u != nil {
+			testing.expect(t, u.armed, "survivors keep their sting")
+			testing.expect_value(t, u.order, game.Order.None)
+		}
+	}
+}
+
+// A tougher target: the next one dives when the last went off, until it dies.
+@(test)
+strike_keeps_diving_until_the_target_dies :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {28, 58})
+	bs: [5]game.Unit_Id
+	for &b, i in bs do b = game.spawn(s, .Bumbler, .Player, {28, 46 + 2 * f32(i)})
+	tower := game.spawn(s, .Factory, .Enemy, {40, 50})
+	s.units[tower].hp = 150 // three stings' worth
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], tower)
+	run(s, 20)
+	testing.expect(t, game.unit(s, tower) == nil, "the Tower is gone")
+	left := game.count_units(s, .Player, .Bumbler)
+	testing.expectf(t, left == 2, "three stings, no more: %v of 5 left", left)
+}
+
+// Tutorial lesson 9: all three selected and looped round the Relay.
+@(test)
+tutorial_dive_with_all_three :: proc(t: ^testing.T) {
+	s := tutorial()
+	for s.tut.step < 17 do game.press(s, .Skip)
+	r := game.unit(s, s.tut.target)
+	testing.expect(t, r != nil, "the Relay target exists")
+	strikers: [dynamic]game.Unit_Id
+	strikers.allocator = context.temp_allocator
+	for &u, i in s.units do if u.alive && u.team == .Player && u.kind == .Bumbler && u.armed do append(&strikers, game.Unit_Id(i))
+	testing.expect_value(t, len(strikers), 3)
+	game.order_strike(s, strikers[:], s.tut.target)
+	run(s, 15)
+	testing.expectf(t, s.tut.step > 17, "the dive lesson: at %v", step_of(s))
+	testing.expect_value(t, game.count_units(s, .Player, .Bumbler), 2)
+}
+
+// Escorts wait out of reach of the target's guns (and Towers covering it),
+// so a Tower can't pick them off while they wait.
+@(test)
+escorts_wait_out_of_gun_range :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {20, 58})
+	bs := [3]game.Unit_Id{
+		game.spawn(s, .Bumbler, .Player, {26, 52}),
+		game.spawn(s, .Bumbler, .Player, {25, 50}),
+		game.spawn(s, .Bumbler, .Player, {26, 48}),
+	}
+	tower := game.spawn(s, .Tower, .Enemy, {40, 50})
+	s.units[tower].hp = 1e6 // survives every sting
+	cover := game.spawn(s, .Tower, .Enemy, {44, 56}) // covers it
+	s.units[cover].hp = 1e6
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], tower)
+	run(s, 2.5)
+	reach := s.tuning.tower.weapon_range
+	waiting := 0
+	for b in bs {
+		u := game.unit(s, b)
+		if u == nil || u.order != .Escort do continue
+		waiting += 1
+		testing.expectf(t, linalg.distance(u.goal, s.units[tower].pos) > reach, "waits in the Tower's reach at %v", u.goal)
+		testing.expectf(t, linalg.distance(u.goal, s.units[cover].pos) > reach, "waits in the cover's reach at %v", u.goal)
+		testing.expectf(t, u.hp == s.tuning.bumbler.hp, "shot while waiting: hp %v", u.hp)
+	}
+	testing.expect_value(t, waiting, 2)
+}
+
+// With no gun near, Escorts wait just clear of the blast.
+@(test)
+escorts_wait_close_with_no_guns :: proc(t: ^testing.T) {
+	s := empty()
+	game.spawn(s, .Tower, .Player, {28, 58})
+	bs := [2]game.Unit_Id{game.spawn(s, .Bumbler, .Player, {30, 52}), game.spawn(s, .Bumbler, .Player, {30, 48})}
+	yard := game.spawn(s, .Scrapyard, .Enemy, {40, 50})
+	s.units[yard].hp = 1e6
+	game.mesh_tick(s)
+	game.order_strike(s, bs[:], yard)
+	run(s, 0.5)
+	for b in bs do if u := game.unit(s, b); u != nil && u.order == .Escort {
+		d := linalg.distance(u.goal, s.units[yard].pos)
+		testing.expectf(t, d < game.escort_distance(s, .Scrapyard) + 0.1, "waits close: %v", d)
+	}
+}
